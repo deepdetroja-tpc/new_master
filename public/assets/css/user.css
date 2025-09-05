@@ -1,0 +1,381 @@
+  .hidden-balance {
+      color: transparent;
+      text-shadow: 0 0 5px rgba(0, 0, 0, 0.7);
+  }
+
+  .custom-btn {
+      padding: 8px;
+      border: 2px solid #ccc;
+      background-color: #f5f5f5;
+      font-size: 14px;
+      border-radius: 5px;
+  }
+
+  .custom-btn:hover {
+      background-color: #e0e0e0;
+      color: #333;
+  }
+
+  .currency-box {
+      transition: box-shadow 0.3s ease, transform 0.3s ease;
+  }
+
+  .currency-box:hover {
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15) !important;
+  }
+
+  .border-15 {
+      border-radius: 15px
+  }
+
+  .fs-14 {
+      font-size: 14px;
+  }
+
+  #banner {
+      border-radius: 15px;
+  }
+
+  .bg-gradient-primary {
+      background: linear-gradient(to right, #6a11cb, #2575fc);
+  }
+
+  .blur-badge {
+      backdrop-filter: blur(6px);
+      border: 1px solid rgb(33 26 209 / 50%);
+      font-weight: 400 !important;
+  }
+
+  .custom-card {
+      box-shadow: none !important;
+  }
+
+  .tab-content {
+      display: none;
+      border: 1px solid #ccc;
+      padding: 20px;
+      border-radius: 10px;
+  }
+
+  .tab-content.active {
+      display: block;
+  }
+
+  .fw-500 {
+      font-weight: 500;
+  }
+
+  .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+  }
+
+  .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+  }
+
+  .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #ccc;
+      transition: 0.4s;
+      border-radius: 34px;
+  }
+
+  .slider::before {
+      position: absolute;
+      content: "";
+      height: 14px;
+      width: 14px;
+      left: 4px;
+      bottom: 4px;
+      background-color: white;
+      transition: 0.4s;
+      border-radius: 50%;
+  }
+
+  input:checked+.slider {
+      background-color: #0d6efd;
+  }
+
+  input:checked+.slider:before {
+      transform: translateX(18px);
+  }
+
+  .otp-box {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      width: 300px;
+      z-index: 1050;
+      border: 1px solid #ccc;
+  }
+
+  .badge-button {
+      margin: 0.25rem;
+  }
+
+  .faq-box {
+      border: 1px solid #e0e0e0;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+  }
+
+  .faq-question {
+      font-weight: 600;
+      margin-bottom: 2px;
+  }
+
+  .faq-answer {
+      color: #6c757d;
+      font-size: 0.9rem;
+  }
+
+  .faq-icon {
+      font-size: 1.2rem;
+      margin-right: 8px;
+  }
+
+  .faq-section-title {
+      font-weight: 600;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+  }
+
+  .faq-section-title i {
+      margin-right: 8px;
+  }
+
+  .icon-box {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+  }
+
+  .bg-primary-subtle {
+      background-color: #e0e7ff;
+  }
+
+  .bg-success-subtle {
+      background-color: #dcfce7;
+  }
+
+  .bg-purple-subtle {
+      background-color: #f3e8ff;
+  }
+
+  .bg-warning-subtle {
+      background-color: #fff7ed;
+  }
+
+  .text-purple {
+      color: #9333ea;
+  }
+
+  /* ================================
+   Profile Page Styles
+   ================================ */
+
+  .bg-black {
+      background-color: black;
+  }
+
+  .b-radius {
+      border-radius: 10px;
+  }
+
+ .approval-section .switch {
+    position: relative;
+    display: inline-block;
+    width: 46px;
+    height: 24px;
+}
+
+/* Hide default checkbox */
+.approval-section .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+/* Slider */
+.approval-section .switch .slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #ccc;
+    transition: .4s;
+    border-radius: 24px;
+}
+
+.approval-section .switch .slider:before {
+    position: absolute;
+    content: "";
+    height: 18px;
+    width: 18px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    transition: .4s;
+    border-radius: 50%;
+}
+
+.approval-section .switch input:checked + .slider {
+    background-color: #000;
+}
+
+.approval-section .switch input:checked + .slider:before {
+    transform: translateX(22px);
+}
+
+/* Rounded slider */
+.approval-section .switch .slider.round {
+    border-radius: 24px;
+}
+
+.approval-section .switch .slider.round:before {
+    border-radius: 50%;
+}
+
+  /* ================================
+   support Page Styles
+   ================================ */
+
+  .input-group:focus-within {
+      border: 1px solid #ced4da;
+      /* grey border */
+      border-radius: 0.375rem;
+      /* rounded corners */
+      box-shadow: 0 0 0 3px rgba(206, 212, 218, 0.5);
+      /* grey shadow */
+  }
+
+  .input-group .form-control,
+  .input-group .input-group-text {
+      border: none;
+      box-shadow: none;
+  }
+
+  .rounded-1 {
+      border-radius: 0.2rem !important;
+  }
+
+  .rounded-2 {
+      border-radius: 0.4rem !important;
+  }
+
+  .rounded-3 {
+      border-radius: 0.6rem !important;
+  }
+
+  .rounded-4 {
+      border-radius: 0.8rem !important;
+  }
+
+  .rounded-5 {
+      border-radius: 1rem !important;
+  }
+
+
+
+  .faq-box .mb-3,
+  .faq-box .mb-0 {
+      border-left: 3px solid #e0e0e0;
+      /* vertical line */
+      padding-left: 10px;
+      /* spacing between line and text */
+  }
+
+  .faq-box .faq-question {
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+  }
+
+  .faq-box .faq-answer {
+      color: #6c757d;
+      margin: 0;
+  }
+
+  .contact-methods .border.rounded-4 {
+      transition: all 0.2s ease;
+      cursor: pointer;
+  }
+
+  .contact-methods .border.rounded-4:hover {
+      background-color: #f8f9fa;
+      /* light grey */
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      transform: translateY(-2px);
+  }
+
+  .fw-700 {
+      font-weight: 700;
+  }
+
+  .ticket-card {
+      transition: all 0.2s ease;
+  }
+
+  .ticket-card:hover {
+      background-color: #f9fafb;
+  }
+
+  .ticket-status {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      /* right align everything */
+  }
+
+  .ticket-status .badge {
+      margin-bottom: 0.25rem;
+  }
+
+  .resource-card {
+      transition: all 0.2s ease-in-out;
+      cursor: pointer;
+  }
+
+  .resource-card:hover {
+      box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15) !important;
+  }
+
+  /* ================================
+   security Page Styles
+   ================================ */
+
+  .password-requirements li {
+      color: #193cb8;
+  }
+
+  #changePasswordForm .form-control {
+      transition: all 0.2s ease-in-out;
+  }
+
+  #changePasswordForm .form-control:focus {
+      border-color: #6c757d;
+      /* grey border */
+      box-shadow: 0 0 0 3px rgba(108, 117, 125, 0.5);
+      /* grey focus ring */
+      background-color: #fff;
+      /* keep background white */
+      outline: none;
+      /* remove default outline */
+  }
