@@ -29,8 +29,6 @@ class BroadCastImageToAllParties extends Command
      */
     public function handle()
     {
-        Log::info('=== Cron Started for Broadcasting Image to All Parties ===');
-
         $type = $this->option('type');
         $cronSetting = DB::table('cron_settings')->first();
         $intervalTime = $cronSetting->interval_time ?? 5;
@@ -83,7 +81,7 @@ class BroadCastImageToAllParties extends Command
         return 0; // success
     }
 
-     /**
+    /**
      * Send image to Telegram.
      *
      * @param string $chatId
@@ -116,7 +114,7 @@ class BroadCastImageToAllParties extends Command
             if ($imagePath) {
                 $message = 'Image uploaded in broadcast';
             } elseif ($message) {
-                $message = 'Text uploaded in broadcast';
+                $message = $message . '-' . 'uploaded in broadcast';
             }
 
             DB::table('webhook_data')->insert([
@@ -225,7 +223,7 @@ class BroadCastImageToAllParties extends Command
             if ($imagePath) {
                 $message = 'Image uploaded in broadcast';
             } elseif ($message) {
-                $message = 'Text uploaded in broadcast';
+                $message = $message . '-' . 'uploaded in broadcast';
             }
 
             $uniqueMessageId = $messageData['id']['id'] ?? null;

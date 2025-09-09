@@ -32,7 +32,6 @@ class SendDailyPartyBalance extends Command
      */
     public function handle()
     {
-        Log::info('=== Cron called for Daily Balance Report ===');
         $cronSetting = DB::table('cron_settings')->first();
         $intervalTime = $cronSetting->interval_time ?? 5;
         $cronBalanceTime = $cronSetting->cron_balance_time;
@@ -40,11 +39,11 @@ class SendDailyPartyBalance extends Command
         $nowTime = Carbon::now('Asia/Kolkata')->format('H:i');
 
         if ((int)$cronSetting->cron_enabled !== 1) {
-            Log::info("Cron is currently disabled via cron_settings.");
+            // Log::info("Cron is currently disabled via cron_settings.");
             return;
         }
         if ($nowTime !== $cronBalanceTime) {
-            Log::info("Current time ($nowTime) does not match cron_balance_time ({$cronBalanceTime}). Skipping.");
+            // Log::info("Current time ($nowTime) does not match cron_balance_time ({$cronBalanceTime}). Skipping.");
             return;
         }
 
