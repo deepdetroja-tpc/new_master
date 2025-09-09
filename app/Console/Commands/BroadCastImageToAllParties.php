@@ -114,7 +114,7 @@ class BroadCastImageToAllParties extends Command
             if ($imagePath) {
                 $message = 'Image uploaded in broadcast';
             } elseif ($message) {
-                $message = $message . '-' . 'uploaded in broadcast';
+                $message = $message . '-' . 'uploaded via broadcast';
             }
 
             DB::table('webhook_data')->insert([
@@ -223,7 +223,7 @@ class BroadCastImageToAllParties extends Command
             if ($imagePath) {
                 $message = 'Image uploaded in broadcast';
             } elseif ($message) {
-                $message = $message . '-' . 'uploaded in broadcast';
+                $message = $message . '-' . '(uploaded via broadcast)';
             }
 
             $uniqueMessageId = $messageData['id']['id'] ?? null;
