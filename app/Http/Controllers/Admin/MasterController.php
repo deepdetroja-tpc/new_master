@@ -3149,9 +3149,14 @@ User: {$receipt['user']} *";
             if ($recentTransaction) {
                 $timePassed = now()->diffInMinutes(Carbon::parse($recentTransaction->timest));
                 if ($timePassed < 10) {
-                    $timeRemaining = 10 - $timePassed;
-                    //\Log::info("Sending wait message. Time remaining: $timeRemaining minutes");
-                    $this->sendMessageToTelegram($chatId, "Please wait for $timeRemaining minutes before sending another same transaction.", null, $bot_id);
+                    $timeRemaining = 10 + $timePassed;
+                    $timeRemainingFormatted = (int) $timeRemaining;
+                    $this->sendMessageToTelegram(
+                        $chatId,
+                        "Please wait for {$timeRemainingFormatted} minutes before sending another same transaction.",
+                        null,
+                        $bot_id
+                    );
                     return ['status' => 'success'];
                 }
             }
