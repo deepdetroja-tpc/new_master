@@ -261,15 +261,19 @@
                 },
                 {
                     data: 'attachment',
-                    name: 'attachment',
-                    render: function(data, type, row) {
-                        if (data) {
-                            return `<a href="/storage/${data}" target="_blank" class="btn btn-success btn-sm">View</a>`;
-                        } else {
-                            return '-';
-                        }
-                    }
-                }
+                    name: 'attachment'
+                },
+                // {
+                //     data: 'attachment',
+                //     name: 'attachment',
+                //     render: function(data, row) {
+                //         if (data) {
+                //             return `<a href="/storage/${data}" target="_blank" class="btn btn-success btn-sm">View</a>`;
+                //         } else {
+                //             return '-';
+                //         }
+                //     }
+                // }
             ]
         });
         $('#filter').on('submit', function(e) {

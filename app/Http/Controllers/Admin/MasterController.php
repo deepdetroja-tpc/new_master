@@ -1124,13 +1124,25 @@ class MasterController extends Controller
                         } else {
                             $result['cbalance'] = 0;
                         }
-                        $closing_bal[] = $result;
+                        // $closing_bal[] = $result;
+                        $closing_bal[] = (object) $result;
                     }
                 }
             }
             $final_data = collect($closing_bal);
             return Datatables::of($final_data)
+                ->addColumn('attachment', function ($row) use ($req) {
+                    if (!empty($row->attachment)) {
+                        $url = route('transaction.view.attachment', [
+                            'id'   => Crypt::encrypt($row->srn),
+                            'type' => $req->type,
+                        ]);
+                        return '<a href="'.$url.'" target="_blank" class="btn btn-success btn-sm">View</a>';
+                    }
+                    return '-';
+                })
                 ->addIndexColumn()
+                ->rawColumns(['attachment'])
                 ->make(true);
         }
         $data['req_type'] = $req->type;
@@ -1810,6 +1822,7 @@ User: {$receipt['user']} *";
                 $result_array = $builder->get();
                 if (!empty($result_array)) {
                     foreach ($result_array as $data) {
+                        $result = [];  
                         $result['srn'] = $data->srn;
                         $result['user_name'] = $data->user_name;
                         $result['date'] = $data->timest;
@@ -1832,13 +1845,25 @@ User: {$receipt['user']} *";
                         } else {
                             $result['cbalance'] = 0;
                         }
-                        $closing_bal[] = $result;
+                        // $closing_bal[] = $result;
+                        $closing_bal[] = (object) $result;
                     }
                 }
             }
             $final_data = collect($closing_bal);
             return Datatables::of($final_data)
+               ->addColumn('attachment', function ($row) use ($req) {
+                    if (!empty($row->attachment)) {
+                        $url = route('transaction.view.attachment', [
+                            'id'   => Crypt::encrypt($row->srn),
+                            'type' => $req->type,
+                        ]);
+                        return '<a href="'.$url.'" target="_blank" class="btn btn-success btn-sm">View</a>';
+                    }
+                    return '-';
+                })
                 ->addIndexColumn()
+                ->rawColumns(['attachment'])
                 ->make(true);
         }
         $data['req_type'] = $req->type;
