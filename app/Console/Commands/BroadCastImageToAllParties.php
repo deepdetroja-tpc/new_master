@@ -65,11 +65,19 @@ class BroadCastImageToAllParties extends Command
             foreach ($chunk as $party) {
                 try {
                     if ($party->chat_id) {
-                        $this->sendToTelegram($party->chat_id, $type === 'image' ? $imagePath : null, $type === 'text' ? $messageText : null, $chunkStartTime);
+                        if (env('TELEGRAM_ENABLED') == 1) {
+                            $this->sendToTelegram($party->chat_id, $type === 'image' ? $imagePath : null, $type === 'text' ? $messageText : null, $chunkStartTime);
+                        } else {
+                            Log::info("Telegram Service Disable");
+                        }
                     }
 
                     if ($party->whatsapp_chat_id) {
-                        $this->sendToWhatsApp($party->whatsapp_chat_id, $type === 'image' ? $imagePath : null, $type === 'text' ? $messageText : null, $chunkStartTime);
+                        if (env('WHATSAPP_ENABLED') == 1) {
+                            $this->sendToWhatsApp($party->whatsapp_chat_id, $type === 'image' ? $imagePath : null, $type === 'text' ? $messageText : null, $chunkStartTime);
+                        } else {
+                            Log::info("Whatsapp Service Disable");
+                        }
                     }
                 } catch (\Exception $e) {
                     Log::error("Error processing party ID: {$party->srn}. Error: " . $e->getMessage());

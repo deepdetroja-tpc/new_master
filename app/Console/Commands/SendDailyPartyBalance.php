@@ -125,11 +125,19 @@ class SendDailyPartyBalance extends Command
                         $publicImageUrl = rtrim(env('APP_URL'), '/') . '/' . ltrim($relativePath, '/');
 
                         if ($party->chat_id) {
-                            $this->sendToTelegram($party->chat_id, $publicImageUrl);
+                            if (env('TELEGRAM_ENABLED') == 1) {
+                                $this->sendToTelegram($party->chat_id, $publicImageUrl);
+                            } else {
+                                Log::info("Telegram Service Disable");
+                            }
                         }
 
                         if ($party->whatsapp_chat_id) {
-                            $this->sendToWhatsApp($party->whatsapp_chat_id, $publicImageUrl);
+                            if (env('WHATSAPP_ENABLED') == 1) {
+                                $this->sendToWhatsApp($party->whatsapp_chat_id, $publicImageUrl);
+                            } else {
+                                Log::info("Whatsapp Service Disable");
+                            }
                         }
 
                         if ($party->group_id) {
@@ -283,11 +291,19 @@ class SendDailyPartyBalance extends Command
             $publicImageUrl = rtrim(env('APP_URL'), '/') . '/' . ltrim($relativePath, '/');
 
             if ($group->chat_id) {
-                $this->sendToTelegram($group->chat_id, $publicImageUrl);
+                if (env('TELEGRAM_ENABLED') == 1) {
+                    $this->sendToTelegram($group->chat_id, $publicImageUrl);
+                } else {
+                    Log::info("Telegram Service Disable");
+                }
             }
 
             if ($group->whatsapp_chat_id) {
-                $this->sendToWhatsApp($group->whatsapp_chat_id, $publicImageUrl);
+                if (env('WHATSAPP_ENABLED') == 1) {
+                    $this->sendToWhatsApp($group->whatsapp_chat_id, $publicImageUrl);
+                } else {
+                    Log::info("Whatsapp Service Disable");
+                }
             }
         } catch (\Throwable $e) {
             Log::error("Group Balance Send Error: " . $e->getMessage());
