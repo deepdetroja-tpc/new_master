@@ -824,32 +824,36 @@ class MasterController extends Controller
                 $drwp_chatId = DB::table('party')->where('srn', $req->dr_party)->value('whatsapp_chat_id');
                 $crwp_chatId = DB::table('party')->where('srn', $req->cr_party)->value('whatsapp_chat_id');
 
-                $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
-                $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
-
-                $drInstanceId = $this->getDynamicInstanceId($drwp_chatId);
-                $crInstanceId = $this->getDynamicInstanceId($crwp_chatId);
-                $this->whatsappService->sendMessage(
-                    $drwp_chatId,
-                    "Debit Notification:\n" . $responseMessage,
-                    false,
-                    $drwp_chatId,
-                    null,
-                    $drInstanceId
-                );
-                if ($req->hasFile('attachment')) {
-                    $this->whatsappService->sendFile($drwp_chatId, $fileUrl, $customFileName, 'Attachment', $drInstanceId);
+                if (env('TELEGRAM_ENABLED') == 1) {
+                    $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                    $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
                 }
 
-                $this->whatsappService->sendMessage(
-                    $crwp_chatId,
-                    "Credit Notification:\n" . $responseMessage,
-                    false,
-                    $crwp_chatId,
-                    null,
-                    $crInstanceId,
-                );
-                $this->whatsappService->sendFile($crwp_chatId, $fileUrl, $customFileName, 'Attachment', $crInstanceId);
+                if (env('WHATSAPP_ENABLED') == 1) {
+                    $drInstanceId = $this->getDynamicInstanceId($drwp_chatId);
+                    $crInstanceId = $this->getDynamicInstanceId($crwp_chatId);
+                    $this->whatsappService->sendMessage(
+                        $drwp_chatId,
+                        "Debit Notification:\n" . $responseMessage,
+                        false,
+                        $drwp_chatId,
+                        null,
+                        $drInstanceId
+                    );
+                    if ($req->hasFile('attachment')) {
+                        $this->whatsappService->sendFile($drwp_chatId, $fileUrl, $customFileName, 'Attachment', $drInstanceId);
+                    }
+
+                    $this->whatsappService->sendMessage(
+                        $crwp_chatId,
+                        "Credit Notification:\n" . $responseMessage,
+                        false,
+                        $crwp_chatId,
+                        null,
+                        $crInstanceId,
+                    );
+                    $this->whatsappService->sendFile($crwp_chatId, $fileUrl, $customFileName, 'Attachment', $crInstanceId);
+                }
             } else {
                 $msg = ['st' => 'failed', 'msg' => 'Something went wrong Please try again later!'];
             }
@@ -1137,7 +1141,7 @@ class MasterController extends Controller
                             'id'   => Crypt::encrypt($row->srn),
                             'type' => $req->type,
                         ]);
-                        return '<a href="'.$url.'" target="_blank" class="btn btn-success btn-sm">View</a>';
+                        return '<a href="' . $url . '" target="_blank" class="btn btn-success btn-sm">View</a>';
                     }
                     return '-';
                 })
@@ -1519,7 +1523,9 @@ Party: {$receipt['party']}  Amount = {$receipt['amount']}
 Notes: {$receipt['note']}
 User: {$receipt['user']} *";
 
-                    $this->sendMessageToTelegram($chatId, $message);
+                    if (env('TELEGRAM_ENABLED') == 1) {
+                        $this->sendMessageToTelegram($chatId, $message);
+                    }
                     $msg = array("st" => "success", "msg" => $receipt);
                 }
             } else {
@@ -1822,7 +1828,7 @@ User: {$receipt['user']} *";
                 $result_array = $builder->get();
                 if (!empty($result_array)) {
                     foreach ($result_array as $data) {
-                        $result = [];  
+                        $result = [];
                         $result['srn'] = $data->srn;
                         $result['user_name'] = $data->user_name;
                         $result['date'] = $data->timest;
@@ -1852,13 +1858,13 @@ User: {$receipt['user']} *";
             }
             $final_data = collect($closing_bal);
             return Datatables::of($final_data)
-               ->addColumn('attachment', function ($row) use ($req) {
+                ->addColumn('attachment', function ($row) use ($req) {
                     if (!empty($row->attachment)) {
                         $url = route('transaction.view.attachment', [
                             'id'   => Crypt::encrypt($row->srn),
                             'type' => $req->type,
                         ]);
-                        return '<a href="'.$url.'" target="_blank" class="btn btn-success btn-sm">View</a>';
+                        return '<a href="' . $url . '" target="_blank" class="btn btn-success btn-sm">View</a>';
                     }
                     return '-';
                 })
@@ -6317,19 +6323,23 @@ User: {$receipt['user']} *";
         $drwp_chatId = DB::table('party')->where('srn', $drParty->dr_party)->value('whatsapp_chat_id');
         $crwp_chatId = DB::table('party')->where('srn', $drParty->cr_party)->value('whatsapp_chat_id');
 
-        $this->sendMessageToTelegram($dr_chatId, 'New Attachment', null, 'bot_1', $fileUrl);
-        $this->sendMessageToTelegram($cr_chatId, 'New Attachment', null, 'bot_1', $fileUrl);
+        if (env('TELEGRAM_ENABLED') == 1) {
+            $this->sendMessageToTelegram($dr_chatId, 'New Attachment', null, 'bot_1', $fileUrl);
+            $this->sendMessageToTelegram($cr_chatId, 'New Attachment', null, 'bot_1', $fileUrl);
+        }
 
         $drInstanceId = $this->getDynamicInstanceId($drwp_chatId);
         $crInstanceId = $this->getDynamicInstanceId($crwp_chatId);
 
-        $this->whatsappService->sendMessage($drwp_chatId,  "New Attachment:", false, $drwp_chatId, null, $drInstanceId);
-        if ($request->file('attachment')) {
-            $this->whatsappService->sendFile($drwp_chatId, $fileUrl, $newFileName, 'Attachment', $drInstanceId);
-        }
-        $this->whatsappService->sendMessage($crwp_chatId, "New Attachment:", false, $crwp_chatId, null, $crInstanceId);
-        if ($request->file('attachment')) {
-            $this->whatsappService->sendFile($crwp_chatId, $fileUrl, $newFileName, 'Attachment', $crInstanceId);
+        if (env('WHATSAPP_ENABLED') == 1) {
+            $this->whatsappService->sendMessage($drwp_chatId,  "New Attachment:", false, $drwp_chatId, null, $drInstanceId);
+            if ($request->file('attachment')) {
+                $this->whatsappService->sendFile($drwp_chatId, $fileUrl, $newFileName, 'Attachment', $drInstanceId);
+            }
+            $this->whatsappService->sendMessage($crwp_chatId, "New Attachment:", false, $crwp_chatId, null, $crInstanceId);
+            if ($request->file('attachment')) {
+                $this->whatsappService->sendFile($crwp_chatId, $fileUrl, $newFileName, 'Attachment', $crInstanceId);
+            }
         }
 
         return response()->json(['status' => 'success']);

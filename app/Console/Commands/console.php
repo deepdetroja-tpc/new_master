@@ -16,7 +16,7 @@ try {
     if ($times && $times->cron_balance_time) {
         Schedule::command('cron:send-daily-balance')->dailyAt($times->cron_balance_time);
         // Schedule::command('cron:send-daily-party-balance')->everyMinute();
-        Log::info("Time Set for Run Cron Job is" . $times->cron_balance_time);
+        //Log::info("Time Set for Run Cron Job is" . $times->cron_balance_time);
     } else {
         Log::info("Time Set for Run Cron Job");
     }

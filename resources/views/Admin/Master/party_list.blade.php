@@ -153,10 +153,16 @@
                                         <th>Party Name</th>
                                         <th>AC Number</th>
                                         <th>Details</th>
-                                        <th>Chat ID</th>
-                                        <th>Whatsapp Chat ID</th>
+                                        @if (env('TELEGRAM_ENABLED'))
+                                            <th>Chat ID</th>
+                                        @endif
+                                        @if (env('WHATSAPP_ENABLED'))
+                                            <th>Whatsapp Chat ID</th>
+                                        @endif
                                         <th>Email</th>
-                                        <th>Whatsapp No</th>
+                                        @if (env('WHATSAPP_ENABLED'))
+                                            <th>Whatsapp No</th>
+                                        @endif
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -303,7 +309,7 @@
             </div>
         </div>
     </div>
-     <div id="wpnoModal" class="modal fade" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+    <div id="wpnoModal" class="modal fade" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
@@ -405,22 +411,28 @@
                         data: 'details',
                         name: 'details'
                     },
-                    {
-                        data: 'chat_id',
-                        name: 'chat_id'
-                    },
-                    {
-                        data: 'whatsapp_chat_id',
-                        name: 'whatsapp_chat_id'
-                    },
-                    {
+                    @if (env('TELEGRAM_ENABLED'))
+                        {
+                            data: 'chat_id',
+                            name: 'chat_id'
+                        },
+                    @endif
+
+                    @if (env('WHATSAPP_ENABLED'))
+                        {
+                            data: 'whatsapp_chat_id',
+                            name: 'whatsapp_chat_id'
+                        },
+                    @endif {
                         data: 'email',
                         name: 'email'
                     },
-                    {
-                        data: 'whatsapp_no',
-                        name: 'whatsapp_no'
-                    }
+                    @if (env('WHATSAPP_ENABLED'))
+                        {
+                            data: 'whatsapp_no',
+                            name: 'whatsapp_no'
+                        }
+                    @endif
                 ]
             });
         }

@@ -1,4 +1,3 @@
-
 @extends('Admin.template')
 @section('main-section')
     <style>
@@ -413,7 +412,7 @@
 
 
                     <div class="modal-footer">
-                        <button type="submit" class="btn btn-primary">Upload 
+                        <button type="submit" class="btn btn-primary">Upload
                             <div class="spinner-border text-light upload-document d-none"
                                 style="width: 1rem; height: 1rem; border-width: 0.15em; margin-left: 5px;" role="status">
                             </div>
@@ -425,77 +424,77 @@
     </div>
 
 
-<div class="modal fade" id="uploadModal" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
-        <form id="uploadForm" enctype="multipart/form-data">
-            <input type="hidden" name="type" id="type" value="<?php echo $type; ?>">
-            <input type="hidden" name="srn" id="srn" value="">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Upload Document</h5>
-                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+    <div class="modal fade" id="uploadModal" tabindex="-1" role="dialog">
+        <div class="modal-dialog" role="document">
+            <form id="uploadForm" enctype="multipart/form-data">
+                <input type="hidden" name="type" id="type" value="<?php echo $type; ?>">
+                <input type="hidden" name="srn" id="srn" value="">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Upload Document</h5>
+                        <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    </div>
+
+                    <div class="modal-body">
+                        <label for="attachment_name"> Attachment</label>
+                        <input type="file" name="attachment" class="form-control mb-2">
+                        @error('attachment')
+                            <div class="text-danger">{{ $message }}</div>
+                        @enderror
+                        <span class="float-left text-danger error_text attachment_error"></span>
+                    </div>
+
+
+                    <div class="modal-body">
+                        <label for="attachment_name"> Name</label>
+                        <input type="text" name="attachment_name" class="form-control mb-2"
+                            placeholder="Enter name for attachment">
+                        <span class="float-left text-danger error_text attachment_name_error"></span>
+                    </div>
+
+
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-primary">Upload</button>
+                    </div>
                 </div>
-
-                <div class="modal-body">
-                    <label for="attachment_name"> Attachment</label>
-                    <input type="file" name="attachment" class="form-control mb-2">
-                    @error('attachment')
-                    <div class="text-danger">{{ $message }}</div>
-                    @enderror
-                    <span class="float-left text-danger error_text attachment_error"></span>
-                </div>
-
-
-                <div class="modal-body">
-                    <label for="attachment_name"> Name</label>
-                    <input type="text" name="attachment_name" class="form-control mb-2"
-                        placeholder="Enter name for attachment">
-                    <span class="float-left text-danger error_text attachment_name_error"></span>
-                </div>
-
-
-                <div class="modal-footer">
-                    <button type="submit" class="btn btn-primary">Upload</button>
-                </div>
-            </div>
-        </form>
+            </form>
+        </div>
     </div>
-</div>
 
 
-<div class="row">
-    <div class="col-lg-12">
-        <div class="card custom-card">
-            <div class="card-header-divider">
-                <div class="card-body">
-                    <div class="table-responsive">
-                        <table class="table data-table table-striped table-hover table-fw-widget" id="table_list_data"
-                            width="100%">
-                            <thead>
-                                <tr>
-                                    <th>Sr</th>
-                                    <th style="width: 80px;">Date</th>
-                                    <th></th>
-                                    <th>DR Party</th>
-                                    <th>CR Party</th>
-                                    <th>Tr Amount</th>
-                                    <th>Description</th>
-                                    <th>DR Balance</th>
-                                    <th>CR Balance</th>
-                                    <th>Notes</th>
-                                    <th>Attechment</th>
-                                    <!-- <th>Action</th> -->
-                                </tr>
-                            </thead>
-                            <tbody>
-                            </tbody>
-                        </table>
+    <div class="row">
+        <div class="col-lg-12">
+            <div class="card custom-card">
+                <div class="card-header-divider">
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table data-table table-striped table-hover table-fw-widget" id="table_list_data"
+                                width="100%">
+                                <thead>
+                                    <tr>
+                                        <th>Sr</th>
+                                        <th style="width: 80px;">Date</th>
+                                        <th></th>
+                                        <th>DR Party</th>
+                                        <th>CR Party</th>
+                                        <th>Tr Amount</th>
+                                        <th>Description</th>
+                                        <th>DR Balance</th>
+                                        <th>CR Balance</th>
+                                        <th>Notes</th>
+                                        <th>Attechment</th>
+                                        <!-- <th>Action</th> -->
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-</div>
 @endsection
 @section('scripts')
     <script type="text/javascript">
@@ -730,13 +729,20 @@
                         data: 'attachment',
                         name: 'attachment',
                         render: function(data, type, row) {
+                            var telegramEnabled = {{ env('TELEGRAM_ENABLED', 0) }};
+                            var whatsappEnabled = {{ env('WHATSAPP_ENABLED', 0) }};
+                            var attachmentEnabled = telegramEnabled || whatsappEnabled;
+
                             if (row.attachment_url) {
                                 return `<a href="${row.attachment_url}" target="_blank" class="btn btn-success btn-sm">View</a>`;
                             } else {
-                                return `<button class="btn btn-sm btn-primary upload-btn" data-id="${row.srn_no}">Upload</button>`;
+                                return attachmentEnabled ?
+                                    `<button class="btn btn-sm btn-primary upload-btn" data-id="${row.srn_no}">Upload</button>` :
+                                    '-';
                             }
                         }
                     }
+
 
                 ]
             });
@@ -1052,25 +1058,25 @@
             })
         }
 
-         $(document).on('click', '.add-note-btn', function() {
-                var srn = $(this).data('id');
-                var note = $(this).data('long_note');
+        $(document).on('click', '.add-note-btn', function() {
+            var srn = $(this).data('id');
+            var note = $(this).data('long_note');
 
-                note = (note === null || note === undefined) ? '' : String(note);
+            note = (note === null || note === undefined) ? '' : String(note);
 
-                $('#noteModal').find('input[name="srn"]').val(srn);
-                $('#noteModal').find('textarea[name="notes"]').val(note);
+            $('#noteModal').find('input[name="srn"]').val(srn);
+            $('#noteModal').find('textarea[name="notes"]').val(note);
 
-                if (note.trim() !== '') {
-                    $('#noteModal').find('textarea[name="notes"]').prop('readonly', true);
-                    $('#noteModal').find('button[type="submit"]').hide();
-                } else {
-                    $('#noteModal').find('textarea[name="notes"]').prop('readonly', false);
-                    $('#noteModal').find('button[type="submit"]').show();
-                }
+            if (note.trim() !== '') {
+                $('#noteModal').find('textarea[name="notes"]').prop('readonly', true);
+                $('#noteModal').find('button[type="submit"]').hide();
+            } else {
+                $('#noteModal').find('textarea[name="notes"]').prop('readonly', false);
+                $('#noteModal').find('button[type="submit"]').show();
+            }
 
-                $('#noteModal').modal('show');
-            });
+            $('#noteModal').modal('show');
+        });
 
 
 
@@ -1128,7 +1134,7 @@
                     $('#uploadModal').modal('hide');
                     $('.data-table').DataTable().ajax.reload(null, false);
                     $(".upload-document").addClass('d-none');
-                    
+
                     Swal.fire({
                         icon: 'success',
                         title: 'Uploaded!',
@@ -1140,14 +1146,14 @@
                 error: function(xhr) {
                     if (xhr.status === 422) {
                         $(".upload-document").addClass('d-none');
-                       
+
                         let errors = xhr.responseJSON.errors;
                         $.each(errors, function(key, value) {
                             $('.' + key + '_error').text(value[0]);
-                                setTimeout(() => {
-                                    $('.' + key + '_error').fadeOut();
-                                }, 2000);
-                                $('.' + key + '_error').show();
+                            setTimeout(() => {
+                                $('.' + key + '_error').fadeOut();
+                            }, 2000);
+                            $('.' + key + '_error').show();
                         });
                     } else {
                         Swal.fire({

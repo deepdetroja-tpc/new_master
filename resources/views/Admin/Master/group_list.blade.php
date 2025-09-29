@@ -151,8 +151,12 @@
                                         <th>Srn</th>
                                         <th>User</th>
                                         <th>Group Name</th>
-                                        <th>Chat ID</th>
-                                        <th>Whatsapp Chat ID</th>
+                                        @if (env('TELEGRAM_ENABLED'))
+                                            <th>Chat ID</th>
+                                        @endif
+                                        @if (env('WHATSAPP_ENABLED'))
+                                            <th>Whatsapp Chat ID</th>
+                                        @endif
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -231,11 +235,13 @@
                                         <div class="row">
                                             <div class="col-lg-12">
                                                 <div class="form-group">
-                                                    <label class="float-left" for="whatsapp_chat_id">Add Whatsapp Chatid<span
-                                                            class="tx-danger">*</span></label>
+                                                    <label class="float-left" for="whatsapp_chat_id">Add Whatsapp
+                                                        Chatid<span class="tx-danger">*</span></label>
                                                     <input type="text" class="form-control" id="whatsapp_chat_id"
-                                                        name="whatsapp_chat_id" placeholder="Enter whatsapp chat id" required>
-                                                    <span class="float-left tx-danger error_text whatsapp_chat_id_error"></span>
+                                                        name="whatsapp_chat_id" placeholder="Enter whatsapp chat id"
+                                                        required>
+                                                    <span
+                                                        class="float-left tx-danger error_text whatsapp_chat_id_error"></span>
                                                 </div>
                                             </div>
                                         </div>
@@ -305,14 +311,18 @@
                         data: 'group_name',
                         name: 'group_name'
                     },
-                    {
-                        data: 'chat_id',
-                        name: 'chat_id'
-                    },
-                    {
-                        data: 'whatsapp_chat_id',
-                        name: 'whatsapp_chat_id'
-                    }
+                    @if (env('TELEGRAM_ENABLED'))
+                        {
+                            data: 'chat_id',
+                            name: 'chat_id'
+                        },
+                    @endif
+                    @if (env('WHATSAPP_ENABLED'))
+                        {
+                            data: 'whatsapp_chat_id',
+                            name: 'whatsapp_chat_id'
+                        }
+                    @endif
                 ]
             });
         }
@@ -396,7 +406,7 @@
             $('#whatsappModal form')[0].reset();
             $('#whatsappModal').modal('show');
             document.getElementById('whats_party_id').value = id;
-           
+
         };
     </script>
 @endsection
