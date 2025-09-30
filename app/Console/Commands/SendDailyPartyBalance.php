@@ -771,6 +771,13 @@ class SendDailyPartyBalance extends Command
 
             $type = ((str_ends_with($groupId, '@g.us')) || (strpos($chatId, '@g.us') !== false)) ? 'group' : 'personal';
             $data['type'] = $type;
+            if (isset($data['data']['data']['_data']['body'])) {
+                unset($data['data']['data']['_data']['body']);
+            }
+
+            if (isset($data['data']['data']['_data']['media'])) {
+                unset($data['data']['data']['_data']['media']);
+            }
 
             if (strpos($waChatId, '@') !== false) {
                 DB::table('webhook_data')->insert([

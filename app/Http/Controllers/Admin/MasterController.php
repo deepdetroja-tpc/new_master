@@ -2637,7 +2637,7 @@ User: {$receipt['user']} *";
     public function handleWebhook(Request $request, $bot_id)
     {
         if (!filter_var(env('TELEGRAM_ENABLED', false), FILTER_VALIDATE_BOOLEAN)) {
-             \Log::info("Telegram is disabled");
+            \Log::info("Telegram is disabled");
             return response()->json(['status' => 'telegram is disabled'], 200);
         }
         $data = $request->all();
@@ -3858,6 +3858,15 @@ User: {$receipt['user']} *";
                         \Log::info("Skipped inside transaction: same message exists in last 5 seconds.");
                         return;
                     }
+                    $rawDataArray = is_string($rawData) ? json_decode($rawData, true) : $rawData;
+                    if (isset($rawDataArray['data']['message']['_data']['body'])) {
+                        unset($rawDataArray['data']['message']['_data']['body']);
+                    }
+
+                    if (isset($rawDataArray['data']['media'])) {
+                        unset($rawDataArray['data']['media']);
+                    }
+                    $cleanRawData = json_encode($rawDataArray);
 
                     DB::table('webhook_data')->insert([
                         'chat_id' => $chatId,
@@ -3871,7 +3880,7 @@ User: {$receipt['user']} *";
                         'instance_id' => $instanceId ?? null,
                         'source_account' => $sourceAccount ?? null,
                         'unique_message_id' => $uniqueMessageId ?? null,
-                        'data' => $rawData,
+                        'data' => $cleanRawData,
                         'created_at' => now(),
                     ]);
 

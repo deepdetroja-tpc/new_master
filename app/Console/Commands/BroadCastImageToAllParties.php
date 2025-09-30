@@ -243,6 +243,14 @@ class BroadCastImageToAllParties extends Command
             }
             $type = ((str_ends_with($groupId, '@g.us')) || (strpos($chatId, '@g.us') !== false)) ? 'group' : 'personal';
             $data['type'] = $type;
+            if (isset($data['data']['data']['_data']['body'])) {
+                unset($data['data']['data']['_data']['body']);
+            }
+
+            if (isset($data['data']['data']['_data']['media'])) {
+                unset($data['data']['data']['_data']['media']);
+            }
+
 
             DB::table('webhook_data')->insert([
                 'chat_id' => $waChatId,
