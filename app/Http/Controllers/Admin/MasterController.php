@@ -2637,6 +2637,7 @@ User: {$receipt['user']} *";
     public function handleWebhook(Request $request, $bot_id)
     {
         if (!filter_var(env('TELEGRAM_ENABLED', false), FILTER_VALIDATE_BOOLEAN)) {
+             \Log::info("Telegram is disabled");
             return response()->json(['status' => 'telegram is disabled'], 200);
         }
         $data = $request->all();
