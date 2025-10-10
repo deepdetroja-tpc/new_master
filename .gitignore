@@ -3,6 +3,8 @@
 /public/build
 /public/hot
 /public/storage
+/user_log
+/public/assets/upload
 /storage/*.key
 /storage/pail
 /vendor
@@ -21,5 +23,5 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
-/public/assets/upload
 /config/visible_modules.php
+/config/selected_parties.php
