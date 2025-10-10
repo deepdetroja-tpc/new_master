@@ -11,16 +11,11 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
-use App\Traits\DatabaseSetupTrait;
 
 class AuthController extends Controller
 {
-    use DatabaseSetupTrait;
-
     public function login()
     {
-        $this->runLoginSetup();
-
         return view('Admin/login');
     }
 
