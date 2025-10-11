@@ -699,6 +699,8 @@ class MasterController extends Controller
 
     public function submit_transaction(Request $req)
     {
+        $excludeAttachment = $req->exclude_attachment ?? 0;
+        dd($excludeAttachment);
         $rules = array(
             'dr_party' => 'required',
             'cr_party' => 'required',
@@ -825,13 +827,19 @@ class MasterController extends Controller
                 $crwp_chatId = DB::table('party')->where('srn', $req->cr_party)->value('whatsapp_chat_id');
 
                 if (env('TELEGRAM_ENABLED') == 1) {
-                    $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
-                    $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                    if ($excludeAttachment) {
+                        $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
+                        $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
+                    } else {
+                        $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                        $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                    }
                 }
 
                 if (env('WHATSAPP_ENABLED') == 1) {
                     $drInstanceId = $this->getDynamicInstanceId($drwp_chatId);
                     $crInstanceId = $this->getDynamicInstanceId($crwp_chatId);
+
                     $this->whatsappService->sendMessage(
                         $drwp_chatId,
                         "Debit Notification:\n" . $responseMessage,
@@ -840,7 +848,7 @@ class MasterController extends Controller
                         null,
                         $drInstanceId
                     );
-                    if ($req->hasFile('attachment')) {
+                    if (!$excludeAttachment && $req->hasFile('attachment')) {
                         $this->whatsappService->sendFile($drwp_chatId, $fileUrl, $customFileName, 'Attachment', $drInstanceId);
                     }
 
@@ -852,7 +860,9 @@ class MasterController extends Controller
                         null,
                         $crInstanceId,
                     );
-                    $this->whatsappService->sendFile($crwp_chatId, $fileUrl, $customFileName, 'Attachment', $crInstanceId);
+                    if (!$excludeAttachment && $req->hasFile('attachment')) {
+                        $this->whatsappService->sendFile($crwp_chatId, $fileUrl, $customFileName, 'Attachment', $crInstanceId);
+                    }
                 }
             } else {
                 $msg = ['st' => 'failed', 'msg' => 'Something went wrong Please try again later!'];

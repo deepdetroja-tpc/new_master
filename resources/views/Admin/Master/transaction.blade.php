@@ -262,6 +262,8 @@
                                                     <a href="" target="_blank" class="btn btn-primary float-left"
                                                         id="modal_attachment">Attachment</a>
                                                 </div>
+                                                <input type="hidden" name="exclude_attachment"
+                                                    id="modal_exclude_attachment" value="0">
                                             </div>
                                         </div>
                                     </div>
@@ -340,8 +342,15 @@
                 <label class="float-left">Attachment</label>
                 <input type="file" id="attachment" class="form-control">
                 <span class="float-left tx-danger attachment_data_error error_text py-2"></span>
+
+                <!-- New checkbox -->
+                <div class="form-check mt-2">
+                    <input type="checkbox" class="form-check-input" id="exclude_attachment">
+                    <label class="form-check-label" for="exclude_attachment">Include attachment in the notification</label>
+                </div>
             </div>
         </div>
+
         <div class="col-12 col-md-6 col-lg-3">
             <div class="form-group">
                 <label class="float-left">Name</label>
@@ -535,6 +544,9 @@
                 let file = fileInput.files.length > 0 ? fileInput.files[0] : null;
                 let fileName = file ? file.name : "No file selected";
 
+                let excludeAttachment = $("#exclude_attachment").is(":checked") ? 1 : 0;
+
+                $("#modal_exclude_attachment").val(excludeAttachment);
                 $("#id_dr_party").val(drPartyId);
                 $("#id_cr_party").val(crPartyId);
                 $("#modal_dr_party").val(drPartyText);
