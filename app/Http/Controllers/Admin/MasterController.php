@@ -700,7 +700,6 @@ class MasterController extends Controller
     public function submit_transaction(Request $req)
     {
         $excludeAttachment = $req->exclude_attachment ?? 0;
-        dd($req);
         $rules = array(
             'dr_party' => 'required',
             'cr_party' => 'required',
