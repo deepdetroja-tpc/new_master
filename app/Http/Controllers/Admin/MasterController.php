@@ -732,7 +732,8 @@ class MasterController extends Controller
             if ($recentTransaction) {
                 $timePassed = now()->diffInMinutes(Carbon::parse($recentTransaction->timest));
                 if ($timePassed < 10) {
-                    $timeRemaining = 10 - $timePassed;
+                    $timeRemaining = 10 + $timePassed;
+                    $timeRemaining = number_format($timeRemaining, 2);
                     return response()->json([
                         'st' => 'failed',
                         'msg' => "Please wait for $timeRemaining minutes before sending another same transaction."
