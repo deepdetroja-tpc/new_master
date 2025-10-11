@@ -827,11 +827,11 @@ class MasterController extends Controller
 
                 if (env('TELEGRAM_ENABLED') == 1) {
                     if ($excludeAttachment == 1) {
-                        $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
-                        $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
-                    } else {
                         $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
                         $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                    } else {
+                        $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
+                        $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
                     }
                 }
 
@@ -4208,6 +4208,8 @@ User: {$receipt['user']} *";
             return;
         }
 
+
+
         if ($bot_id === 'bot_1') {
             $botToken = env('TELEGRAM_BOT_TOKEN');
             $botIdSuffix = '1';
@@ -4218,6 +4220,14 @@ User: {$receipt['user']} *";
             $botToken = null;
             $botIdSuffix = null;
         }
+
+        \Log::info('Sending Telegram message', [
+            'chat_id' => $chatId,
+            'botToken' => $botToken,
+            'fileUrl' => $fileUrl,
+            'message' => $message
+        ]);
+
 
         DB::transaction(function () use ($chatId, $message, $inlineKeyboard, $botToken, $bot_id, $botIdSuffix, $fileUrl) {
             $alreadySent = DB::table('webhook_data')
