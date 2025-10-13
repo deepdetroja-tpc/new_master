@@ -346,7 +346,8 @@
                 <!-- New checkbox -->
                 <div class="form-check mt-2">
                     <input type="checkbox" class="form-check-input" id="exclude_attachment">
-                    <label class="form-check-label" for="exclude_attachment">Include attachment in the notification</label>
+                    <label class="form-check-label" for="exclude_attachment">Include attachment in the
+                        notification</label>
                 </div>
             </div>
         </div>
@@ -379,7 +380,7 @@
                         <button type="button" class="close" data-dismiss="modal">&times;</button>
                     </div>
                     <div class="modal-body">
-                        <textarea name="notes" id="notes" class="form-control" placeholder="Enter note"></textarea>
+                        <div class="notes-container"></div>
                     </div>
                     <span class="float-left ml-3 tx-danger error_text notes_error"></span>
                     <div class="modal-footer">
@@ -389,6 +390,7 @@
             </form>
         </div>
     </div>
+
 
 
     <div class="modal fade" id="uploadModal" tabindex="-1" role="dialog">
@@ -728,12 +730,21 @@
                     {
                         data: 'long_note',
                         name: 'long_note',
-                        render: function(data, type, row) {
-                            if (data && data.trim() !== '') {
-                                return `<button class="btn btn-sm btn-success add-note-btn" data-id="${row.srn_no}" data-long_note="${row.long_note ?? ''}">View Note</button>`;
-                            } else {
-                                return `<button class="btn btn-sm btn-primary add-note-btn" data-id="${row.srn_no}" data-long_note="${row.long_note ?? ''}">Add Note</button>`;
+                        // render: function(data, type, row) {
+                        //     if (data && data.trim() !== '') {
+                        //         return `<button class="btn btn-sm btn-success add-note-btn" data-id="${row.srn_no}" data-long_note="${row.long_note ?? ''}">View Note</button>`;
+                        //     } else {
+                        //         return `<button class="btn btn-sm btn-primary add-note-btn" data-id="${row.srn_no}" data-long_note="${row.long_note ?? ''}">Add Note</button>`;
 
+                        //     }
+                        // },
+                        render: function(data, type, row) {
+                            var longNoteStr = row.long_note || '';
+
+                            if (data && data.trim() !== '') {
+                                return `<button class="btn btn-sm btn-success add-note-btn" data-id="${row.srn_no}" data-long_note='${longNoteStr}'>View Note</button>`;
+                            } else {
+                                return `<button class="btn btn-sm btn-primary add-note-btn" data-id="${row.srn_no}" data-long_note='${longNoteStr}'>Add Note</button>`;
                             }
                         }
                     },
@@ -1072,24 +1083,48 @@
 
         $(document).on('click', '.add-note-btn', function() {
             var srn = $(this).data('id');
-            var note = $(this).data('long_note');
+            var noteStr = $(this).data('long_note') || '';
+            noteStr = String(noteStr);
 
-            note = (note === null || note === undefined) ? '' : String(note);
-
+            var $modalBody = $('#noteModal').find('.notes-container');
+            $modalBody.empty();
             $('#noteModal').find('input[name="srn"]').val(srn);
-            $('#noteModal').find('textarea[name="notes"]').val(note);
 
-            if (note.trim() !== '') {
-                $('#noteModal').find('textarea[name="notes"]').prop('readonly', true);
-                $('#noteModal').find('button[type="submit"]').hide();
+            if (noteStr.trim() !== '') {
+                var notes = noteStr.split(',').map(n => n.trim());
+                notes.forEach(note => {
+                    $modalBody.append(`
+                <div class="mb-2">
+                    <textarea class="form-control" readonly>${note}</textarea>
+                </div>`);
+            });
+
+            $modalBody.append(`
+                <div class="mb-2 new-note-wrapper">
+                    <button type="button" class="btn btn-sm btn-success mt-1 add-more-note">+ Add More</button>
+                </div>`);
+
             } else {
-                $('#noteModal').find('textarea[name="notes"]').prop('readonly', false);
-                $('#noteModal').find('button[type="submit"]').show();
+            $modalBody.append(`
+                <div class="mb-2 new-note-wrapper">
+                    <textarea class="form-control new-note" name="notes" placeholder="Add new note"></textarea>
+                </div>`);
             }
 
             $('#noteModal').modal('show');
         });
 
+        $(document).on('click', '.add-more-note', function() {
+            var $wrapper = $(this).closest('.new-note-wrapper');
+
+            var newField = `<div class="mb-2">
+                                <textarea class="form-control new-note" name="notes" placeholder="Add new note"></textarea>
+                            </div>`;
+
+            $wrapper.after(newField);
+
+            $(this).prop('disabled', true);
+        });
 
 
         $('#noteForm').on('submit', function(e) {

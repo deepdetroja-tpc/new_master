@@ -759,7 +759,13 @@ class MasterController extends Controller
                 // $fileUrl = Storage::disk('s3')->url($storedFileName);
                 $fileUrl = Storage::disk('s3')->temporaryUrl($storedFileName, now()->addMinutes(10));
             }
-            $data = array(
+            $longNotes = '';
+
+            if ($req->note) {
+                $longNotes = $req->note . ' [' . date('Y-m-d H:i:s') . ']';
+            }
+
+            $data = [
                 'timest' => date('Y-m-d H:i:s'),
                 'user_id' => Auth::User()->id,
                 'dr_party' => $req->dr_party,
@@ -769,9 +775,10 @@ class MasterController extends Controller
                 'dr_party_balance' => $drRemain,
                 'cr_party_balance' => $crRemain,
                 'info' => @$req->trans_type == 'commission' ? 5 : 0,
-                'attachment'   => $storedFileName ?? '',
-                'long_note'   => $req->note ?? '',
-            );
+                'attachment' => $storedFileName ?? '',
+                'long_note' => $longNotes,
+            ];
+
             $drdata = $this->checkAmount($type, $drid);
             $crdata = $this->checkAmount($type, $crid);
             if ($req->dr_amount == $drdata && $req->cr_amount == $crdata) {
@@ -6257,15 +6264,28 @@ User: {$receipt['user']} *";
 
         $type = $request->type;
         $srn = $request->srn;
-        $note = $request->notes;
+        $newNote = $request->notes;
 
+        $existingNote = DB::table("transaction_$type")
+            ->where('srn', $srn)
+            ->value('long_note');
+
+        $timestampedNote = $newNote . ' [' . date('Y-m-d H:i:s') . ']';
+
+        if ($existingNote && trim($existingNote) !== '') {
+            $updatedNotes = $existingNote . ', ' . $timestampedNote;
+        } else {
+            $updatedNotes = $timestampedNote;
+        }
 
         DB::table("transaction_$type")
             ->where('srn', $srn)
-            ->update(['long_note' => $note]);
+            ->update(['long_note' => $updatedNotes]);
 
         return response()->json(['status' => 'success']);
     }
+
+
 
     // public function uploadDocument(Request $request)
     // {
