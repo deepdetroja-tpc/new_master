@@ -6955,7 +6955,7 @@ User: {$receipt['user']} *";
         }
 
         $data['title'] = 'Pending Transaction';
-        return view('admin.Master.pending_transaction', $data);
+        return view('Admin.Master.pending_transaction', $data);
     }
 
     // public function update_status(Request $request)
