@@ -28,7 +28,6 @@ class WhatsAppService
             \Log::info("Skipping WhatsApp message: Empty 'to' ID.");
             return;
         }
-
         if ($forceInstanceId) {
             $this->setInstance($forceInstanceId);
         } else {
@@ -57,8 +56,6 @@ class WhatsAppService
         $fullName = "whatsapp response";
         $imagePath = null;
         $filePath = null;
-
-
 
         return DB::transaction(function () use (
             $to,
@@ -210,6 +207,14 @@ class WhatsAppService
             \Log::warning("Missing chatId or file URL for WhatsApp file send.");
             return ['status' => 'error', 'message' => 'Missing required parameters'];
         }
+        \Log::info("called here");
+        \Log::info("✅ Entered sendFile()", [
+            'chat_id' => $chatId,
+            'file_url' => $fileUrl,
+            'filename' => $filename,
+            'caption' => $caption,
+            'instance_id' => $instanceId,
+        ]);
 
         $tempPath = null;
 
@@ -248,6 +253,14 @@ class WhatsAppService
             $this->setInstance(env('WHATSAPP_INSTANCE_ID'));
         }
 
+        \Log::info("📤 Sending file to WhatsApp API", [
+            'api_url' => $this->fileApiUrl,
+            'chatId' => $chatId,
+            'mediaUrl' => $fileUrl,
+            'filename' => $filename,
+            'caption' => $caption
+        ]);
+
         try {
             $response = Http::withHeaders([
                 'Authorization' => "Bearer {$this->apiToken}",
@@ -260,6 +273,8 @@ class WhatsAppService
             ]);
 
             $responseData = $response->json();
+
+            \Log::info("📬 WhatsApp API response", ['response' => $responseData]);
 
             if ($tempPath && file_exists($tempPath)) {
                 unlink($tempPath);

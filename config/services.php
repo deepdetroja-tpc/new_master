@@ -34,7 +34,7 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
-    
+
     'book_mail' => [
         'host'       => env('SMTP_ACC_1_MAIL_HOST'),
         'port'       => env('SMTP_ACC_1_MAIL_PORT'),
@@ -44,6 +44,20 @@ return [
         'from' => [
             'address' => env('SMTP_ACC_1_MAIL_FROM_ADDRESS'),
             'name'    => env('SMTP_ACC_1_MAIL_FROM_NAME', 'Book App'),
+        ],
+    ],
+
+    'telegram' => [
+        'bots' => [
+            'bot_1' => [
+                'token' => env('TELEGRAM_BOT_TOKEN'),
+            ],
+            'bot_2' => [
+                'token' => env('TELEGRAM_BOT_TOKEN_2'),
+            ],
+            'bot_3' => [
+                'token' => env('TELEGRAM_BOT_TOKEN_3'),
+            ],
         ],
     ],
 

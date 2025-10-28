@@ -730,8 +730,8 @@ class MasterController extends Controller
                         't.attachment',
                         't.long_note'
                     )
-                    ->where('t.status', 'success')
-                    ->orWhereNull('t.status')
+                    // ->where('t.status', 'success')
+                    // ->orWhereNull('t.status')
                     ->orderBY('srn', 'desc')
                     ->get();
 
@@ -1384,138 +1384,149 @@ class MasterController extends Controller
         $transactionTable = "transaction_{$type}";
         $pendingTable = "pending_transactions";
 
-        if ($request->ajax()) {
-            // ✅ 1. Fetch confirmed records
-            $confirmed = DB::table("{$transactionTable} as t")
-                ->join('users as u', 'u.id', '=', 't.user_id')
-                ->join('party as pd', 'pd.srn', '=', 't.dr_party')
-                ->join('party as pc', 'pc.srn', '=', 't.cr_party')
-                ->select(
-                    't.srn',
-                    'pd.party_name as dr_party',
-                    'pc.party_name as cr_party',
-                    'u.user_name',
-                    't.amount',
-                    't.note',
-                    't.dr_party_balance',
-                    't.cr_party_balance',
-                    DB::raw("'confirmed' as status_flag")
-                );
+        if (!$request->ajax()) {
+            return view('Admin.Master.report_list', ['title' => 'report_list']);
+        }
 
-            if ($request->dr_party) $confirmed->where('t.dr_party', $request->dr_party);
-            if ($request->cr_party) $confirmed->where('t.cr_party', $request->cr_party);
-            if ($request->user) $confirmed->where('t.user_id', $request->user);
+        $statusFlag = strtolower($request->status_flag ?? '');
+        $final = collect();
 
-            $confirmedData = $confirmed->orderByDesc('t.srn')->get();
+        // ---------- Helper query builder for confirmed ----------
+        $confirmedQuery = DB::table("{$transactionTable} as t")
+            ->join('users as u', 'u.id', '=', 't.user_id')
+            ->join('party as pd', 'pd.srn', '=', 't.dr_party')
+            ->join('party as pc', 'pc.srn', '=', 't.cr_party')
+            ->select(
+                't.srn',
+                'pd.party_name as dr_party',
+                'pc.party_name as cr_party',
+                'u.user_name',
+                't.amount',
+                't.note',
+                't.dr_party_balance',
+                't.cr_party_balance',
+                DB::raw("'confirmed' as status_flag")
+            );
 
-            // ✅ 2. Fetch pending records
-            $pending = DB::table("{$pendingTable} as p")
-                ->join('users as u', 'u.id', '=', 'p.user_id')
-                ->join('party as pd', 'pd.srn', '=', 'p.dr_party')
-                ->join('party as pc', 'pc.srn', '=', 'p.cr_party')
-                ->select(
-                    'p.id as srn',
-                    'p.dr_party as dr_party_id',
-                    'p.cr_party as cr_party_id',
-                    'pd.party_name as dr_party',
-                    'pc.party_name as cr_party',
-                    'u.user_name',
-                    'p.tr_amount as amount',
-                    'p.note',
-                    DB::raw('0 as dr_party_balance'),
-                    DB::raw('0 as cr_party_balance'),
-                    DB::raw("'pending' as status_flag")
-                )
-                ->where('p.status', 'pending');
+        if ($request->dr_party) $confirmedQuery->where('t.dr_party', $request->dr_party);
+        if ($request->cr_party) $confirmedQuery->where('t.cr_party', $request->cr_party);
+        if ($request->user) $confirmedQuery->where('t.user_id', $request->user);
 
-            if ($request->dr_party) $pending->where('p.dr_party', $request->dr_party);
-            if ($request->cr_party) $pending->where('p.cr_party', $request->cr_party);
-            if ($request->user) $pending->where('p.user_id', $request->user);
-            if ($request->type) {
-                $pending->where('p.currency', strtoupper($request->type));
-            }
+        // ---------- Helper query builder for pending ----------
+        $pendingQuery = DB::table("{$pendingTable} as p")
+            ->join('users as u', 'u.id', '=', 'p.user_id')
+            ->join('party as pd', 'pd.srn', '=', 'p.dr_party')
+            ->join('party as pc', 'pc.srn', '=', 'p.cr_party')
+            ->select(
+                'p.id as srn',
+                'p.dr_party as dr_party_id',
+                'p.cr_party as cr_party_id',
+                'pd.party_name as dr_party',
+                'pc.party_name as cr_party',
+                'u.user_name',
+                'p.tr_amount as amount',
+                'p.note',
+                DB::raw('0 as dr_party_balance'),
+                DB::raw('0 as cr_party_balance'),
+                DB::raw("'pending' as status_flag")
+            )
+            ->where('p.status', 'pending');
 
-            $pendingData = $pending->get();
+        if ($request->dr_party) $pendingQuery->where('p.dr_party', $request->dr_party);
+        if ($request->cr_party) $pendingQuery->where('p.cr_party', $request->cr_party);
+        if ($request->user) $pendingQuery->where('p.user_id', $request->user);
+        if ($request->type) $pendingQuery->where('p.currency', strtoupper($request->type));
 
-            // ✅ 3. Calculate balances for pending based on last confirmed balances
+        // ---------- Fetch based on status ----------
+        $confirmedData = collect();
+        $pendingData = collect();
+
+        if (in_array($statusFlag, ['confirmed', 'success', ''])) {
+            $confirmedData = $confirmedQuery->orderByDesc('t.srn')->get();
+        }
+
+        if (in_array($statusFlag, ['pending', ''])) {
+            $pendingData = $pendingQuery->orderByDesc('p.id')->get();
+
+            // Calculate balances for pending rows
             foreach ($pendingData as $row) {
-                $lastDrBal = DB::table($transactionTable)
-                    ->where('dr_party', $row->dr_party_id)
+                $lastDr = DB::table($transactionTable)
+                    ->where(function ($q) use ($row) {
+                        $q->where('dr_party', $row->dr_party_id)
+                            ->orWhere('cr_party', $row->dr_party_id);
+                    })
                     ->orderByDesc('srn')
-                    ->value('dr_party_balance') ?? 0;
+                    ->first();
 
-                $lastCrBal = DB::table($transactionTable)
-                    ->where('cr_party', $row->cr_party_id)
+                $lastCr = DB::table($transactionTable)
+                    ->where(function ($q) use ($row) {
+                        $q->where('dr_party', $row->cr_party_id)
+                            ->orWhere('cr_party', $row->cr_party_id);
+                    })
                     ->orderByDesc('srn')
-                    ->value('cr_party_balance') ?? 0;
+                    ->first();
+
+                $lastDrBal = $lastDr ? (
+                    $lastDr->dr_party == $row->dr_party_id
+                    ? $lastDr->dr_party_balance
+                    : $lastDr->cr_party_balance
+                ) : 0;
+
+                $lastCrBal = $lastCr ? (
+                    $lastCr->cr_party == $row->cr_party_id
+                    ? $lastCr->cr_party_balance
+                    : $lastCr->dr_party_balance
+                ) : 0;
 
                 $row->dr_party_balance = $lastDrBal - $row->amount;
                 $row->cr_party_balance = $lastCrBal + $row->amount;
             }
+        }
+
+        // ---------- Merge pending + confirmed intelligently ----------
+        if ($statusFlag === 'pending') {
+            $final = $pendingData;
+        } elseif (in_array($statusFlag, ['confirmed', 'success'])) {
+            $final = $confirmedData;
+        } else {
             $final = collect();
-            $usedPendingIds = [];
-            $confirmedBySrn = $confirmedData->keyBy('srn');
 
-            // We’ll build a map of base SRNs that each pending belongs above
-            $pendingInsertMap = [];
-
+            $pendingMap = [];
             foreach ($pendingData as $p) {
-                // Find the latest confirmed record for this pending’s DR or CR party
-                $baseRecord = DB::table($transactionTable)
+                $base = DB::table($transactionTable)
                     ->where(function ($q) use ($p) {
                         $q->where('dr_party', $p->dr_party_id)
                             ->orWhere('cr_party', $p->cr_party_id);
                     })
                     ->orderByDesc('srn')
                     ->first();
-
-                if ($baseRecord) {
-                    $p->base_srn = $baseRecord->srn;
-
-                    // Calculate balances based on that base
-                    $p->dr_party_balance = $baseRecord->dr_party_balance - $p->amount;
-                    $p->cr_party_balance = $baseRecord->cr_party_balance + $p->amount;
-
-                    // Mark for insertion
-                    $pendingInsertMap[$baseRecord->srn][] = $p;
-                } else {
-                    // no base found → keep for end
-                    $p->base_srn = null;
-                }
+                $pendingMap[$base->srn ?? 'no_base'][] = $p;
             }
 
-            // Now build the final list
             foreach ($confirmedData as $record) {
-                // If we have any pending meant to appear above this confirmed
-                if (isset($pendingInsertMap[$record->srn])) {
-                    foreach ($pendingInsertMap[$record->srn] as $pRow) {
-                        $final->push($pRow);
-                        $usedPendingIds[] = $pRow->srn;
+                if (!empty($pendingMap[$record->srn])) {
+                    foreach ($pendingMap[$record->srn] as $p) {
+                        $final->push($p);
                     }
                 }
-
-                // Push the confirmed itself
                 $final->push($record);
             }
 
-            // Any remaining pending (no base record found)
-            foreach ($pendingData as $p) {
-                if (!in_array($p->srn, $usedPendingIds)) {
-                    $final->push($p);
-                }
+            // Pending without base
+            // if (!empty($pendingMap['no_base'])) {
+            //     foreach ($pendingMap['no_base'] as $p) $final->push($p);
+            // }
+            // Pending without base → show these on top
+            if (!empty($pendingMap['no_base'])) {
+                $noBasePending = collect($pendingMap['no_base']);
+                $final = $noBasePending->merge($final);
             }
-
-            // ✅ Return for DataTables
-            return Datatables::of($final)
-                ->addIndexColumn()
-                ->make(true);
         }
 
-        $data['title'] = "report_list";
-        return view('Admin.Master.report_list', $data);
+        return Datatables::of($final)
+            ->addIndexColumn()
+            ->make(true);
     }
-
-
 
     public function all_statement_list(Request $req)
     {
@@ -4653,28 +4664,21 @@ User: {$receipt['user']} *";
             return;
         }
 
-
-
-        if ($bot_id === 'bot_1') {
-            $botToken = env('TELEGRAM_BOT_TOKEN');
-            $botIdSuffix = '1';
-        } elseif (preg_match('/^bot_(\d+)$/', $bot_id, $matches)) {
-            $botIdSuffix = $matches[1];
-            $botToken = env('TELEGRAM_BOT_TOKEN_' . $botIdSuffix);
-        } else {
-            $botToken = null;
-            $botIdSuffix = null;
+        // ✅ Fetch token from config instead of env
+        $botToken = config("services.telegram.bots.$bot_id.token");
+        if (empty($botToken)) {
+            \Log::error("Telegram bot token missing for {$bot_id}");
+            return;
         }
 
         \Log::info('Sending Telegram message', [
             'chat_id' => $chatId,
-            'botToken' => $botToken,
+            'botToken' => substr($botToken, 0, 10) . '...', // hide full token
             'fileUrl' => $fileUrl,
-            'message' => $message
+            'message' => $message,
         ]);
 
-
-        DB::transaction(function () use ($chatId, $message, $inlineKeyboard, $botToken, $bot_id, $botIdSuffix, $fileUrl) {
+        DB::transaction(function () use ($chatId, $message, $inlineKeyboard, $botToken, $bot_id, $fileUrl) {
             $alreadySent = DB::table('webhook_data')
                 ->where('chat_id', $chatId)
                 ->where('receiver_message', $message)
@@ -4687,7 +4691,7 @@ User: {$receipt['user']} *";
                 \Log::info("Duplicate Telegram message skipped within 5 seconds", [
                     'chat_id' => $chatId,
                     'bot_id' => $bot_id,
-                    'message' => $message
+                    'message' => $message,
                 ]);
                 return;
             }
@@ -4724,11 +4728,8 @@ User: {$receipt['user']} *";
                         $data['reply_markup'] = json_encode($inlineKeyboard);
                     }
 
-                    $response = Http::attach(
-                        'document',
-                        $fileContent,
-                        $fileName
-                    )->post("https://api.telegram.org/bot{$botToken}/sendDocument", $data);
+                    $response = Http::attach('document', $fileContent, $fileName)
+                        ->post("https://api.telegram.org/bot{$botToken}/sendDocument", $data);
                 } else {
                     $data = [
                         'chat_id' => $chatId,
@@ -4747,16 +4748,16 @@ User: {$receipt['user']} *";
             }
 
             if (!$response || !$response->successful()) {
-                \Log::error('Failed to send Telegram message', ['response' => $response ? $response->body() : 'No response']);
+                \Log::error('Failed to send Telegram message', [
+                    'response' => $response ? $response->body() : 'No response',
+                ]);
                 return;
             }
 
             $responseData = $response->json();
             $responseMessage = stripslashes($responseData['result']['text'] ?? $responseData['result']['caption'] ?? '');
 
-            if (isset($responseData['result']['entities'])) {
-                unset($responseData['result']['entities']);
-            }
+            unset($responseData['result']['entities']);
 
             $from = $responseData['result']['from'] ?? [];
             $chat = $responseData['result']['chat'] ?? [];
@@ -4764,23 +4765,13 @@ User: {$receipt['user']} *";
             $fullName = trim(($from['first_name'] ?? '') . ' ' . ($from['last_name'] ?? ''));
             $username = $from['username'] ?? '';
             $chatType = $chat['type'] ?? 'private';
-
             $type = in_array($chatType, ['group', 'supergroup', 'channel']) ? 'group' : 'personal';
-            $responseData['type'] = $type;
 
-            if (!empty($chat['title'])) {
-                $groupName = $chat['title'];
-            } elseif ($fullName && $username) {
-                $groupName = "{$fullName}, @{$username}";
-            } elseif ($fullName) {
-                $groupName = $fullName;
-            } elseif ($username) {
-                $groupName = "@{$username}";
-            } else {
-                $groupName = "Private";
-            }
+            $groupName = $chat['title']
+                ?? ($fullName && $username ? "{$fullName}, @{$username}"
+                    : ($fullName ?: ($username ? "@{$username}" : "Private")));
 
-            if ($message != 'New Attachment') {
+            if ($message !== 'New Attachment') {
                 DB::table('webhook_data')->insert([
                     'chat_id' => $chatId,
                     'full_name' => $fullName,
@@ -4789,13 +4780,14 @@ User: {$receipt['user']} *";
                     'source_type' => 0,
                     'data' => json_encode($responseData),
                     'instance_id' => $bot_id,
-                    'source_account' => $botIdSuffix ? 'telegram_bot_' . $botIdSuffix : null,
+                    'source_account' => $bot_id,
                     'unique_message_id' => null,
                     'created_at' => now(),
                 ]);
             }
         });
     }
+
 
 
     //in future if need 2nd function for send msgs with diff params

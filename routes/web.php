@@ -38,6 +38,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/transaction/{type}', 'transaction')->name('transaction');
         Route::post('/submit_transaction', 'submit_transaction');
         Route::get('/report_list', 'report_list')->name('report_list');
+
+        Route::get('/pending_transaction', 'pending_transaction')->name('pending_transaction');
+        Route::post('/pending_transaction/update_status', 'update_status')->name('update_status');
+
+
         Route::get('/statement_list', 'statement_list')->name('statement_list');
         Route::get('/all_statement_list', 'all_statement_list')->name('all_statement_list');
         Route::get('/party_report', 'party_report')->name('party_report');

@@ -345,7 +345,7 @@
 
                 <!-- New checkbox -->
                 <div class="form-check mt-2">
-                    <input type="checkbox" class="form-check-input" id="exclude_attachment">
+                    <input type="checkbox" class="form-check-input" id="exclude_attachment" name="include_attachment"  value="1">
                     <label class="form-check-label" for="exclude_attachment">Include attachment in the
                         notification</label>
                 </div>

@@ -154,6 +154,13 @@
                             <span class="sidemenu-label">Transaction {{ strtoupper($type) }}</span></a>
                     </li>
                 @endforeach
+
+                <li class="nav-item {{ @$title == 'pending_transaction' ? 'active' : '' }}">
+                    <a class="nav-link" href="{{ url('/pending_transaction') }}"><i class="far fa-file-text"></i><span
+                            class="sidemenu-label">Pending
+                            Transaction</span></a>
+                </li>
+
                 <li class="nav-item {{ @$title == 'exchange_currency' ? 'active' : '' }}">
                     <a class="nav-link" href="{{ url('/exchange_currency') }}"><i
                             class="fa-solid fa-money-bills"></i><span class="sidemenu-label">Exchange
@@ -259,6 +266,14 @@
                         </li>
                     @endif
                 @endforeach
+
+                @if (is_array($enabledModules) && in_array('pending_transaction', $enabledModules))
+                    <li class="nav-item {{ @$title == 'pending_transaction' ? 'active' : '' }}">
+                        <a class="nav-link" href="{{ url('/pending_transaction') }}"><i
+                                class="far fa-file-text"></i><span class="sidemenu-label">Pending
+                                Transaction</span></a>
+                    </li>
+                @endif
 
                 @if (is_array($enabledModules) && in_array('exchange_currency', $enabledModules))
                     {{-- @if (in_array('exchange_currency', $enabledModules)) --}}
