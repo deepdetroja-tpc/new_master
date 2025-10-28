@@ -22,7 +22,7 @@ trait DatabaseSetupTrait
         $this->createTransactionTableIfNotExists('transaction_inr');
         $this->createTransactionTableIfNotExists('transaction_usd');
         $this->createWebhookDataTableIfNotExists();
-        $this->createPasswordResetsTableIfNotExists();
+        // $this->createPasswordResetsTableIfNotExists();
         $this->createCacheLocksTableIfNotExists();
         $this->createCacheTableIfNotExists();
         $this->createUsersTableIfNotExists();
@@ -132,16 +132,16 @@ trait DatabaseSetupTrait
         }
     }
 
-    private function createPasswordResetsTableIfNotExists(): void
-    {
-        if (!Schema::hasTable('password_resets')) {
-            Schema::create('password_resets', function (Blueprint $table) {
-                $table->string('email')->index();
-                $table->string('token');
-                $table->timestamp('created_at')->nullable();
-            });
-        }
-    }
+    // private function createPasswordResetsTableIfNotExists(): void
+    // {
+    //     if (!Schema::hasTable('password_resets')) {
+    //         Schema::create('password_resets', function (Blueprint $table) {
+    //             $table->string('email')->index();
+    //             $table->string('token');
+    //             $table->timestamp('created_at')->nullable();
+    //         });
+    //     }
+    // }
 
     private function addOrModifyColumn(string $table, string $column, string $addDefinition, string $modifyDefinition = null, string $logLabel = ''): void
     {
@@ -155,8 +155,8 @@ trait DatabaseSetupTrait
 
     private function createCacheTableIfNotExists(): void
     {
-        if (!Schema::hasTable('cache')) {
-            Schema::create('cache', function (Blueprint $table) {
+        if (!Schema::hasTable('book_cache')) {
+            Schema::create('book_cache', function (Blueprint $table) {
                 $table->string('key', 255)->primary();
                 $table->longText('value');
                 $table->bigInteger('expiration')->nullable();
@@ -167,8 +167,8 @@ trait DatabaseSetupTrait
 
     private function createCacheLocksTableIfNotExists(): void
     {
-        if (!Schema::hasTable('cache_locks')) {
-            Schema::create('cache_locks', function (Blueprint $table) {
+        if (!Schema::hasTable('book_cache_locks')) {
+            Schema::create('book_cache_locks', function (Blueprint $table) {
                 $table->string('key')->primary();
                 $table->string('owner');
                 $table->bigInteger('expiration');
@@ -200,8 +200,8 @@ trait DatabaseSetupTrait
 
     private function createSessionsTableIfNotExists(): void
     {
-        if (!Schema::hasTable('sessions')) {
-            Schema::create('sessions', function (Blueprint $table) {
+        if (!Schema::hasTable('book_sessions')) {
+            Schema::create('book_sessions', function (Blueprint $table) {
                 $table->string('id')->primary();
                 $table->foreignId('user_id')->nullable()->index();
                 $table->string('ip_address', 45)->nullable();
