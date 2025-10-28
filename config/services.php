@@ -34,5 +34,17 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
+    
+    'book_mail' => [
+        'host'       => env('SMTP_ACC_1_MAIL_HOST'),
+        'port'       => env('SMTP_ACC_1_MAIL_PORT'),
+        'username'   => env('SMTP_ACC_1_MAIL_USERNAME'),
+        'password'   => env('SMTP_ACC_1_MAIL_PASSWORD'),
+        'encryption' => env('SMTP_ACC_1_MAIL_ENCRYPTION', 'tls'),
+        'from' => [
+            'address' => env('SMTP_ACC_1_MAIL_FROM_ADDRESS'),
+            'name'    => env('SMTP_ACC_1_MAIL_FROM_NAME', 'Book App'),
+        ],
+    ],
 
 ];
