@@ -4209,6 +4209,157 @@ User: {$receipt['user']} *";
     // }
 
 
+    // public function sendMessageToTelegram($chatId, $message, $inlineKeyboard = null, $bot_id = 'bot_1', $fileUrl = null)
+    // {
+    //     if (empty($chatId)) {
+    //         \Log::info("Skipping Telegram message: Empty chat ID.");
+    //         return;
+    //     }
+
+
+
+    //     if ($bot_id === 'bot_1') {
+    //         $botToken = env('TELEGRAM_BOT_TOKEN');
+    //         $botIdSuffix = '1';
+    //     } elseif (preg_match('/^bot_(\d+)$/', $bot_id, $matches)) {
+    //         $botIdSuffix = $matches[1];
+    //         $botToken = env('TELEGRAM_BOT_TOKEN_' . $botIdSuffix);
+    //     } else {
+    //         $botToken = null;
+    //         $botIdSuffix = null;
+    //     }
+
+    //     \Log::info('Sending Telegram message', [
+    //         'chat_id' => $chatId,
+    //         'botToken' => $botToken,
+    //         'fileUrl' => $fileUrl,
+    //         'message' => $message
+    //     ]);
+
+
+    //     DB::transaction(function () use ($chatId, $message, $inlineKeyboard, $botToken, $bot_id, $botIdSuffix, $fileUrl) {
+    //         $alreadySent = DB::table('webhook_data')
+    //             ->where('chat_id', $chatId)
+    //             ->where('receiver_message', $message)
+    //             ->where('source_type', 0)
+    //             ->where('created_at', '>=', now()->subSeconds(5))
+    //             ->lockForUpdate()
+    //             ->exists();
+
+    //         if ($alreadySent) {
+    //             \Log::info("Duplicate Telegram message skipped within 5 seconds", [
+    //                 'chat_id' => $chatId,
+    //                 'bot_id' => $bot_id,
+    //                 'message' => $message
+    //             ]);
+    //             return;
+    //         }
+
+    //         $response = null;
+
+    //         try {
+    //             if (!empty($fileUrl)) {
+    //                 $fileContent = null;
+    //                 $fileName = null;
+
+    //                 if (filter_var($fileUrl, FILTER_VALIDATE_URL)) {
+    //                     $parsed = parse_url($fileUrl);
+
+    //                     if (!empty($parsed['host']) && str_contains($parsed['host'], 'amazonaws.com')) {
+    //                         $s3Path = ltrim($parsed['path'], '/');
+    //                         $fileContent = Storage::disk('s3')->get($s3Path);
+    //                         $fileName = basename($s3Path);
+    //                     } else {
+    //                         $fileContent = file_get_contents($fileUrl);
+    //                         $fileName = basename($parsed['path']);
+    //                     }
+    //                 } else {
+    //                     $fileContent = Storage::disk('s3')->get($fileUrl);
+    //                     $fileName = basename($fileUrl);
+    //                 }
+
+    //                 $data = [
+    //                     'chat_id' => $chatId,
+    //                     'caption' => $message,
+    //                     'parse_mode' => 'Markdown',
+    //                 ];
+    //                 if ($inlineKeyboard) {
+    //                     $data['reply_markup'] = json_encode($inlineKeyboard);
+    //                 }
+
+    //                 $response = Http::attach(
+    //                     'document',
+    //                     $fileContent,
+    //                     $fileName
+    //                 )->post("https://api.telegram.org/bot{$botToken}/sendDocument", $data);
+    //             } else {
+    //                 $data = [
+    //                     'chat_id' => $chatId,
+    //                     'text' => $message,
+    //                     'parse_mode' => 'Markdown',
+    //                 ];
+    //                 if ($inlineKeyboard) {
+    //                     $data['reply_markup'] = json_encode($inlineKeyboard);
+    //                 }
+
+    //                 $response = Http::post("https://api.telegram.org/bot{$botToken}/sendMessage", $data);
+    //             }
+    //         } catch (\Exception $e) {
+    //             \Log::error("Telegram send error: " . $e->getMessage());
+    //             return;
+    //         }
+
+    //         if (!$response || !$response->successful()) {
+    //             \Log::error('Failed to send Telegram message', ['response' => $response ? $response->body() : 'No response']);
+    //             return;
+    //         }
+
+    //         $responseData = $response->json();
+    //         $responseMessage = stripslashes($responseData['result']['text'] ?? $responseData['result']['caption'] ?? '');
+
+    //         if (isset($responseData['result']['entities'])) {
+    //             unset($responseData['result']['entities']);
+    //         }
+
+    //         $from = $responseData['result']['from'] ?? [];
+    //         $chat = $responseData['result']['chat'] ?? [];
+
+    //         $fullName = trim(($from['first_name'] ?? '') . ' ' . ($from['last_name'] ?? ''));
+    //         $username = $from['username'] ?? '';
+    //         $chatType = $chat['type'] ?? 'private';
+
+    //         $type = in_array($chatType, ['group', 'supergroup', 'channel']) ? 'group' : 'personal';
+    //         $responseData['type'] = $type;
+
+    //         if (!empty($chat['title'])) {
+    //             $groupName = $chat['title'];
+    //         } elseif ($fullName && $username) {
+    //             $groupName = "{$fullName}, @{$username}";
+    //         } elseif ($fullName) {
+    //             $groupName = $fullName;
+    //         } elseif ($username) {
+    //             $groupName = "@{$username}";
+    //         } else {
+    //             $groupName = "Private";
+    //         }
+
+    //         if ($message != 'New Attachment') {
+    //             DB::table('webhook_data')->insert([
+    //                 'chat_id' => $chatId,
+    //                 'full_name' => $fullName,
+    //                 'group_name' => $groupName,
+    //                 'receiver_message' => $responseMessage,
+    //                 'source_type' => 0,
+    //                 'data' => json_encode($responseData),
+    //                 'instance_id' => $bot_id,
+    //                 'source_account' => $botIdSuffix ? 'telegram_bot_' . $botIdSuffix : null,
+    //                 'unique_message_id' => null,
+    //                 'created_at' => now(),
+    //             ]);
+    //         }
+    //     });
+    // }
+
     public function sendMessageToTelegram($chatId, $message, $inlineKeyboard = null, $bot_id = 'bot_1', $fileUrl = null)
     {
         if (empty($chatId)) {
@@ -4216,28 +4367,21 @@ User: {$receipt['user']} *";
             return;
         }
 
-
-
-        if ($bot_id === 'bot_1') {
-            $botToken = env('TELEGRAM_BOT_TOKEN');
-            $botIdSuffix = '1';
-        } elseif (preg_match('/^bot_(\d+)$/', $bot_id, $matches)) {
-            $botIdSuffix = $matches[1];
-            $botToken = env('TELEGRAM_BOT_TOKEN_' . $botIdSuffix);
-        } else {
-            $botToken = null;
-            $botIdSuffix = null;
+        // ✅ Fetch token from config instead of env
+        $botToken = config("services.telegram.bots.$bot_id.token");
+        if (empty($botToken)) {
+            \Log::error("Telegram bot token missing for {$bot_id}");
+            return;
         }
 
         \Log::info('Sending Telegram message', [
             'chat_id' => $chatId,
-            'botToken' => $botToken,
+            'botToken' => substr($botToken, 0, 10) . '...', // hide full token
             'fileUrl' => $fileUrl,
-            'message' => $message
+            'message' => $message,
         ]);
 
-
-        DB::transaction(function () use ($chatId, $message, $inlineKeyboard, $botToken, $bot_id, $botIdSuffix, $fileUrl) {
+        DB::transaction(function () use ($chatId, $message, $inlineKeyboard, $botToken, $bot_id, $fileUrl) {
             $alreadySent = DB::table('webhook_data')
                 ->where('chat_id', $chatId)
                 ->where('receiver_message', $message)
@@ -4250,7 +4394,7 @@ User: {$receipt['user']} *";
                 \Log::info("Duplicate Telegram message skipped within 5 seconds", [
                     'chat_id' => $chatId,
                     'bot_id' => $bot_id,
-                    'message' => $message
+                    'message' => $message,
                 ]);
                 return;
             }
@@ -4287,11 +4431,8 @@ User: {$receipt['user']} *";
                         $data['reply_markup'] = json_encode($inlineKeyboard);
                     }
 
-                    $response = Http::attach(
-                        'document',
-                        $fileContent,
-                        $fileName
-                    )->post("https://api.telegram.org/bot{$botToken}/sendDocument", $data);
+                    $response = Http::attach('document', $fileContent, $fileName)
+                        ->post("https://api.telegram.org/bot{$botToken}/sendDocument", $data);
                 } else {
                     $data = [
                         'chat_id' => $chatId,
@@ -4310,16 +4451,16 @@ User: {$receipt['user']} *";
             }
 
             if (!$response || !$response->successful()) {
-                \Log::error('Failed to send Telegram message', ['response' => $response ? $response->body() : 'No response']);
+                \Log::error('Failed to send Telegram message', [
+                    'response' => $response ? $response->body() : 'No response',
+                ]);
                 return;
             }
 
             $responseData = $response->json();
             $responseMessage = stripslashes($responseData['result']['text'] ?? $responseData['result']['caption'] ?? '');
 
-            if (isset($responseData['result']['entities'])) {
-                unset($responseData['result']['entities']);
-            }
+            unset($responseData['result']['entities']);
 
             $from = $responseData['result']['from'] ?? [];
             $chat = $responseData['result']['chat'] ?? [];
@@ -4327,23 +4468,13 @@ User: {$receipt['user']} *";
             $fullName = trim(($from['first_name'] ?? '') . ' ' . ($from['last_name'] ?? ''));
             $username = $from['username'] ?? '';
             $chatType = $chat['type'] ?? 'private';
-
             $type = in_array($chatType, ['group', 'supergroup', 'channel']) ? 'group' : 'personal';
-            $responseData['type'] = $type;
 
-            if (!empty($chat['title'])) {
-                $groupName = $chat['title'];
-            } elseif ($fullName && $username) {
-                $groupName = "{$fullName}, @{$username}";
-            } elseif ($fullName) {
-                $groupName = $fullName;
-            } elseif ($username) {
-                $groupName = "@{$username}";
-            } else {
-                $groupName = "Private";
-            }
+            $groupName = $chat['title']
+                ?? ($fullName && $username ? "{$fullName}, @{$username}"
+                    : ($fullName ?: ($username ? "@{$username}" : "Private")));
 
-            if ($message != 'New Attachment') {
+            if ($message !== 'New Attachment') {
                 DB::table('webhook_data')->insert([
                     'chat_id' => $chatId,
                     'full_name' => $fullName,
@@ -4352,14 +4483,13 @@ User: {$receipt['user']} *";
                     'source_type' => 0,
                     'data' => json_encode($responseData),
                     'instance_id' => $bot_id,
-                    'source_account' => $botIdSuffix ? 'telegram_bot_' . $botIdSuffix : null,
+                    'source_account' => $bot_id,
                     'unique_message_id' => null,
                     'created_at' => now(),
                 ]);
             }
         });
     }
-
 
     //in future if need 2nd function for send msgs with diff params
     public function sendMessageToParty($ac_number, $message)

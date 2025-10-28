@@ -34,5 +34,18 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
+    'telegram' => [
+        'bots' => [
+            'bot_1' => [
+                'token' => env('TELEGRAM_BOT_TOKEN'),
+            ],
+            'bot_2' => [
+                'token' => env('TELEGRAM_BOT_TOKEN_2'),
+            ],
+            'bot_3' => [
+                'token' => env('TELEGRAM_BOT_TOKEN_3'),
+            ],
+        ],
+    ],
 
 ];
