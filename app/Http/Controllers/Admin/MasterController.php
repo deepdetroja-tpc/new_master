@@ -402,7 +402,7 @@ class MasterController extends Controller
             //     ['token' => $token, 'created_at' => Carbon::now()]
             // );
 
-            DB::table(' ')->updateOrInsert(
+            DB::table('portal_password_reset_tokens')->updateOrInsert(
                 ['email' => $email],
                 ['token' => $token, 'created_at' => Carbon::now()]
             );
