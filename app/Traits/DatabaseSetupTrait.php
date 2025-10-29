@@ -22,7 +22,7 @@ trait DatabaseSetupTrait
         $this->createTransactionTableIfNotExists('transaction_inr');
         $this->createTransactionTableIfNotExists('transaction_usd');
         $this->createWebhookDataTableIfNotExists();
-        // $this->createPasswordResetsTableIfNotExists();
+        $this->createPasswordResetsTableIfNotExists();
         $this->createCacheLocksTableIfNotExists();
         $this->createCacheTableIfNotExists();
         $this->createUsersTableIfNotExists();
