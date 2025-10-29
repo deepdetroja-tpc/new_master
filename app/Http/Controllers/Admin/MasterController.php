@@ -3121,8 +3121,6 @@ User: {$receipt['user']} *";
         $receivedToken = $request->header('X-Telegram-Bot-Api-Secret-Token');
         // $expectedToken = env('TELEGRAM_SECRET_TOKEN');
         $expectedToken = config('services.messaging.telegram.token');
-        \Log::info('expectedToken');
-        \Log::info($expectedToken);
 
         if ($receivedToken !== $expectedToken) {
             return response()->json(['error' => 'Unauthorized'], 200);
@@ -4204,13 +4202,25 @@ User: {$receipt['user']} *";
                 $type = in_array($chatType, ['group', 'supergroup', 'channel']) ? 'group' : 'personal';
                 $data['type'] = $type;
                 $rawData = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+                \Log::info($bot_id);
+                \Log::info('bot_id');
+                // if ($bot_id === 'bot_1') {
+                //     $botToken = env('TELEGRAM_BOT_TOKEN');
+                //     $botIdSuffix = '1';
+                // } elseif (preg_match('/^bot_(\d+)$/', $bot_id, $matches)) {
+                //     $botIdSuffix = $matches[1];
+                //     $botToken = env('TELEGRAM_BOT_TOKEN_' . $botIdSuffix);
+                // } else {
+                //     $botToken = null;
+                //     $botIdSuffix = null;
+                // }
 
                 if ($bot_id === 'bot_1') {
-                    $botToken = env('TELEGRAM_BOT_TOKEN');
+                    $botToken = config('services.telegram.bots.bot_1.token');
                     $botIdSuffix = '1';
                 } elseif (preg_match('/^bot_(\d+)$/', $bot_id, $matches)) {
                     $botIdSuffix = $matches[1];
-                    $botToken = env('TELEGRAM_BOT_TOKEN_' . $botIdSuffix);
+                    $botToken = config("services.telegram.bots.bot_{$botIdSuffix}.token");
                 } else {
                     $botToken = null;
                     $botIdSuffix = null;
