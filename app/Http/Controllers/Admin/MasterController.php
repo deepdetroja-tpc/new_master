@@ -3428,13 +3428,19 @@ User: {$receipt['user']} *";
 
     private function dispatchAsync(callable $callback, string $taskName)
     {
-        dispatch(function () use ($callback, $taskName) {
-            try {
-                $callback();
-            } catch (\Throwable $e) {
-                \Log::error("Error in {$taskName}:", ['message' => $e->getMessage()]);
-            }
-        });
+        // dispatch(function () use ($callback, $taskName) {
+        //     try {
+        //         $callback();
+        //     } catch (\Throwable $e) {
+        //         \Log::error("Error in {$taskName}:", ['message' => $e->getMessage()]);
+        //     }
+        // });
+
+        try {
+            $callback();
+        } catch (\Throwable $e) {
+            \Log::error("Error in {$taskName}:", ['message' => $e->getMessage()]);
+        }
     }
 
     public function getAcTxnData($currency, $partyAccNo, $chatId, $fromId, $missingParts = [], $source = 'telegram', $from = null, $error = null, $g_id = null, $messageId = null, $instanceId = null, $bot_id = null)
