@@ -3708,10 +3708,10 @@ User: {$receipt['user']} *";
                 $responseMessage .= "Debit Party: *$dr_party*\nCredit Party: *$cr_party*\nAmount: *$tras_amount*\nNote: *$note*";
 
                 $this->sendMessageToTelegram($chatId, $responseMessage, null, $bot_id);
-                $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, $bot_id);
-                $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, $bot_id);
-                $this->whatsappService->sendMessage($dr_wpchatId, "Debit Notification:\n" . $responseMessage, false, $dr_wpchatId);
-                $this->whatsappService->sendMessage($cr_wpchatId, "Credit Notification:\n" . $responseMessage, false, $cr_wpchatId);
+                // $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, $bot_id);
+                // $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, $bot_id);
+                // $this->whatsappService->sendMessage($dr_wpchatId, "Debit Notification:\n" . $responseMessage, false, $dr_wpchatId);
+                // $this->whatsappService->sendMessage($cr_wpchatId, "Credit Notification:\n" . $responseMessage, false, $cr_wpchatId);
 
                 return ['status' => 'success'];
             }
