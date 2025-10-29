@@ -85,4 +85,7 @@ return [
         ],
     ],
 
+    'genral'=> [
+        'app_url' => env('APP_URL'),
+        ],
 ];

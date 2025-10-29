@@ -276,17 +276,34 @@ class BroadCastImageToAllParties extends Command
         }
     }
 
+    // private function resolveAccountLabel(string $instanceId): string
+    // {
+    //     $envKeys = array_keys($_ENV + $_SERVER);
+
+    //     foreach ($envKeys as $key) {
+    //         if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
+    //             $configuredInstanceId = env($key);
+    //             if ($configuredInstanceId === $instanceId) {
+    //                 $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
+    //                 $labelKey = 'WHATSAPP_ACCOUNT_LABEL' . $suffix;
+    //                 return env($labelKey, 'unknown_account');
+    //             }
+    //         }
+    //     }
+
+    //     return 'unknown_account';
+    // }
+
     private function resolveAccountLabel(string $instanceId): string
     {
-        $envKeys = array_keys($_ENV + $_SERVER);
+        $whatsappConfigs = config('services.whatsapp');
 
-        foreach ($envKeys as $key) {
-            if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
-                $configuredInstanceId = env($key);
-                if ($configuredInstanceId === $instanceId) {
-                    $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
-                    $labelKey = 'WHATSAPP_ACCOUNT_LABEL' . $suffix;
-                    return env($labelKey, 'unknown_account');
+        foreach ($whatsappConfigs as $key => $configSet) {
+
+            foreach ($configSet as $configKey => $value) {
+                if (Str::startsWith($configKey, 'instance_id') && $value === $instanceId) {
+                    $suffix = Str::after($configKey, 'instance_id_');
+                    return $configSet['label_' . $suffix] ?? 'unknown_account';
                 }
             }
         }
