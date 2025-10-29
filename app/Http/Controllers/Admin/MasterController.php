@@ -397,7 +397,12 @@ class MasterController extends Controller
         try {
             // 🧩 Create reset token
             $token = Str::random(60);
-            DB::table('password_resets')->updateOrInsert(
+            // DB::table('password_resets')->updateOrInsert(
+            //     ['email' => $email],
+            //     ['token' => $token, 'created_at' => Carbon::now()]
+            // );
+
+            DB::table(' ')->updateOrInsert(
                 ['email' => $email],
                 ['token' => $token, 'created_at' => Carbon::now()]
             );
