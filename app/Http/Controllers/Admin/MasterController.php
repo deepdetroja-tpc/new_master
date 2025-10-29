@@ -3428,13 +3428,19 @@ User: {$receipt['user']} *";
 
     private function dispatchAsync(callable $callback, string $taskName)
     {
-        dispatch(function () use ($callback, $taskName) {
-            try {
-                $callback();
-            } catch (\Throwable $e) {
-                \Log::error("Error in {$taskName}:", ['message' => $e->getMessage()]);
-            }
-        });
+        // dispatch(function () use ($callback, $taskName) {
+        //     try {
+        //         $callback();
+        //     } catch (\Throwable $e) {
+        //         \Log::error("Error in {$taskName}:", ['message' => $e->getMessage()]);
+        //     }
+        // });
+
+        try {
+            $callback();
+        } catch (\Throwable $e) {
+            \Log::error("Error in {$taskName}:", ['message' => $e->getMessage()]);
+        }
     }
 
     public function getAcTxnData($currency, $partyAccNo, $chatId, $fromId, $missingParts = [], $source = 'telegram', $from = null, $error = null, $g_id = null, $messageId = null, $instanceId = null, $bot_id = null)
@@ -3705,9 +3711,8 @@ User: {$receipt['user']} *";
                 $this->sendMessageToTelegram($chatId, $responseMessage, null, $bot_id);
                 // $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, $bot_id);
                 // $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, $bot_id);
-                $this->whatsappService->sendMessage($dr_wpchatId, "Debit Notification:\n" . $responseMessage, false, $dr_wpchatId);
-                $this->whatsappService->sendMessage($cr_wpchatId, "Credit Notification:\n" . $responseMessage, false, $cr_wpchatId);
-
+                // $this->whatsappService->sendMessage($dr_wpchatId, "Debit Notification:\n" . $responseMessage, false, $dr_wpchatId);
+                // $this->whatsappService->sendMessage($cr_wpchatId, "Credit Notification:\n" . $responseMessage, false, $cr_wpchatId);
                 return ['status' => 'success'];
             }
         } catch (\Exception $e) {
@@ -4039,7 +4044,8 @@ User: {$receipt['user']} *";
     {
         try {
             static $seenMessages = [];
-            //\Log::info('wp webhook data');
+            \Log::info('sourceType');
+            \Log::info($sourceType);
             if (is_string($data)) {
                 $data = json_decode($data, true);
             }
