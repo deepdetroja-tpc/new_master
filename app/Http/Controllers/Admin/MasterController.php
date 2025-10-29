@@ -3151,6 +3151,7 @@ User: {$receipt['user']} *";
         $isFirstBotToRespond = Cache::add($duplicateKey, true, 5); // 5 seconds window
 
         try {
+            \Log::info('reached');
             $this->dispatchAsync(fn() => $this->storeWebhookData($data, 'telegram', $bot_id), 'storeWebhookData');
 
             // Only one bot replies
