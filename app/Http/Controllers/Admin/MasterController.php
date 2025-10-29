@@ -4038,7 +4038,8 @@ User: {$receipt['user']} *";
     {
         try {
             static $seenMessages = [];
-            //\Log::info('wp webhook data');
+            \Log::info($sourceType);
+            \Log::info($sourceType);
             if (is_string($data)) {
                 $data = json_decode($data, true);
             }
