@@ -3118,8 +3118,11 @@ User: {$receipt['user']} *";
             'body' => $request->all(),
         ];
 
-        $expectedToken = env('TELEGRAM_SECRET_TOKEN');
         $receivedToken = $request->header('X-Telegram-Bot-Api-Secret-Token');
+        // $expectedToken = env('TELEGRAM_SECRET_TOKEN');
+        $expectedToken = config('services.messaging.telegram.token');
+        \Log::info('expectedToken');
+        \Log::info($expectedToken);
 
         if ($receivedToken !== $expectedToken) {
             return response()->json(['error' => 'Unauthorized'], 200);
