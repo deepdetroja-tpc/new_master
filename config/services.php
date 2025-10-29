@@ -62,13 +62,13 @@ return [
     ],
 
     'whatsapp' => [
-        'api_instance_1'=>[
+        'api_instance_1' => [
             'instance_id_1'  => env('WHATSAPP_INSTANCE_ID'),
             'api_key_1'   => env('WHATSAPP_API_KEY'),
             'lable_1' => env('WHATSAPP_ACCOUNT_LABEL'),
 
         ],
-        'api_instance_2'=>[
+        'api_instance_2' => [
             'instance_id_2'  => env('WHATSAPP_INSTANCE_ID_2'),
             'api_key_2'   => env('WHATSAPP_API_KEY_2'),
             'lable_2' => env('WHATSAPP_ACCOUNT_LABEL_2'),
@@ -84,6 +84,10 @@ return [
         'whatsapp' => [
             'enabled' => env('WHATSAPP_ENABLED', 0),
         ],
+    ],
+
+    'client' => [
+        'url' => env('CLIENT_URL', env('APP_URL')),
     ],
 
 ];
