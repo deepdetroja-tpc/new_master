@@ -31,7 +31,8 @@ class WhatsAppService
         if ($forceInstanceId) {
             $this->setInstance($forceInstanceId);
         } else {
-            $this->setInstance(env('WHATSAPP_INSTANCE_ID'));
+            // $this->setInstance(env('WHATSAPP_INSTANCE_ID'));
+            $this->setInstance(config("services.whatsapp.api_instance_1.instance_id_1"));
         }
 
         $groupId = str_ends_with($to, '@g.us') ? $to : (str_ends_with($from, '@g.us') ? $from : null);
@@ -140,44 +141,93 @@ class WhatsAppService
     }
 
 
+    // protected function setInstance(string $instanceId)
+    // {
+    //     $this->instanceId = $instanceId;
+
+    //     $tokenEnvKey = $instanceId === env('WHATSAPP_INSTANCE_ID') ? 'WHATSAPP_API_KEY' : null;
+
+    //     if (!$tokenEnvKey) {
+    //         foreach ($_ENV + $_SERVER as $key => $value) {
+    //             if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID') && $value == $instanceId) {
+    //                 $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
+    //                 $tokenEnvKey = "WHATSAPP_API_KEY{$suffix}";
+    //                 break;
+    //             }
+    //         }
+    //     }
+
+    //     $this->apiToken = env($tokenEnvKey);
+    //     $this->apiUrl = "https://waapi.app/api/v1/instances/{$instanceId}/client/action/send-message";
+    //     $this->groupApiUrl = "https://waapi.app/api/v1/instances/{$instanceId}/client/action/get-group-info";
+    //     $this->deleteApiUrl = "https://waapi.app/api/v1/instances/{$instanceId}/client/action/delete-message-by-id";
+    //     $this->fileApiUrl = "https://waapi.app/api/v1/instances/{$instanceId}/client/action/send-media";
+
+    //     //\Log::info("[WP SERVICE] Set instance: $instanceId | Token key: $tokenEnvKey");
+    // }
+
+
     protected function setInstance(string $instanceId)
     {
         $this->instanceId = $instanceId;
+        $this->apiToken = null;
 
-        $tokenEnvKey = $instanceId === env('WHATSAPP_INSTANCE_ID') ? 'WHATSAPP_API_KEY' : null;
+        $whatsappConfigs = config('services.whatsapp');
 
-        if (!$tokenEnvKey) {
-            foreach ($_ENV + $_SERVER as $key => $value) {
-                if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID') && $value == $instanceId) {
-                    $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
-                    $tokenEnvKey = "WHATSAPP_API_KEY{$suffix}";
-                    break;
+        foreach ($whatsappConfigs as $configSet) {
+            foreach ($configSet as $key => $value) {
+                if (Str::startsWith($key, 'instance_id_') && $value === $instanceId) {
+                    $suffix = Str::after($key, 'instance_id_');
+                    $this->apiToken = $configSet['api_key_' . $suffix] ?? null;
+                    break 2;
                 }
             }
         }
 
-        $this->apiToken = env($tokenEnvKey);
+        if (!$this->apiToken) {
+            $this->apiToken = config('services.whatsapp.api_instance_1.api_key_1');
+        }
+
         $this->apiUrl = "https://waapi.app/api/v1/instances/{$instanceId}/client/action/send-message";
         $this->groupApiUrl = "https://waapi.app/api/v1/instances/{$instanceId}/client/action/get-group-info";
         $this->deleteApiUrl = "https://waapi.app/api/v1/instances/{$instanceId}/client/action/delete-message-by-id";
         $this->fileApiUrl = "https://waapi.app/api/v1/instances/{$instanceId}/client/action/send-media";
 
-        //\Log::info("[WP SERVICE] Set instance: $instanceId | Token key: $tokenEnvKey");
+        // Optional: Debugging info
+        // \Log::info("[WP SERVICE] Set instance: {$instanceId} | Token: {$this->apiToken}");
     }
 
 
+
+    // private function resolveAccountLabel(string $instanceId): string
+    // {
+    //     $envKeys = array_keys($_ENV + $_SERVER);
+
+    //     foreach ($envKeys as $key) {
+    //         if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
+    //             $configuredInstanceId = env($key);
+
+    //             if ($configuredInstanceId === $instanceId) {
+    //                 $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
+    //                 $labelKey = 'WHATSAPP_ACCOUNT_LABEL' . $suffix;
+    //                 return env($labelKey, 'unknown_account');
+    //             }
+    //         }
+    //     }
+
+    //     return 'unknown_account';
+    // }
+
     private function resolveAccountLabel(string $instanceId): string
     {
-        $envKeys = array_keys($_ENV + $_SERVER);
+        $whatsappConfigs = config('services.whatsapp');
 
-        foreach ($envKeys as $key) {
-            if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
-                $configuredInstanceId = env($key);
+        foreach ($whatsappConfigs as $key => $configSet) {
 
-                if ($configuredInstanceId === $instanceId) {
-                    $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
-                    $labelKey = 'WHATSAPP_ACCOUNT_LABEL' . $suffix;
-                    return env($labelKey, 'unknown_account');
+            foreach ($configSet as $configKey => $value) {
+                if (Str::startsWith($configKey, 'instance_id') && $value === $instanceId) {
+                    $suffix = Str::after($configKey, 'instance_id_');
+                    return $configSet['label_' . $suffix] ?? 'unknown_account';
                 }
             }
         }
@@ -250,7 +300,8 @@ class WhatsAppService
         if ($instanceId) {
             $this->setInstance($instanceId);
         } else {
-            $this->setInstance(env('WHATSAPP_INSTANCE_ID'));
+            // $this->setInstance(env('WHATSAPP_INSTANCE_ID'));
+            $this->setInstance(config("services.whatsapp.api_instance_1.instance_id_1"));
         }
 
         // \Log::info("📤 Sending file to WhatsApp API", [

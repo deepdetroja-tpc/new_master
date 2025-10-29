@@ -86,7 +86,15 @@ return [
         ],
     ],
 
-    'genral'=> [
+    'general'=> [
         'app_url' => env('APP_URL'),
-        ],
+        'client_url'=> env('CLIENT_URL'),
+        'book_name' => env('BOOK_NAME')
+    ],
+
+    'twilio' => [
+        'sid'       => env('TWILIO_SID_ACC_1'),
+        'token'     => env('TWILIO_TOKEN_ACC_1'),
+        'from'      => env('TWILIO_PHONE_NUMBER_ACC_1'),
+    ],
 ];

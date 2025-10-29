@@ -123,7 +123,7 @@ class SendDailyPartyBalance extends Command
 
                         file_put_contents($savePath, $imageBinary);
                         // $publicImageUrl = rtrim(env('APP_URL'), '/') . '/' . ltrim($relativePath, '/');
-                        $publicImageUrl = rtrim(config('services.genral.app_url'), '/') . '/' . ltrim($relativePath, '/');
+                        $publicImageUrl = rtrim(config('services.general.app_url'), '/') . '/' . ltrim($relativePath, '/');
 
                         if ($party->chat_id) {
                             if (config('services.messaging.telegram.enabled')) {
@@ -292,7 +292,7 @@ class SendDailyPartyBalance extends Command
             file_put_contents($savePath, $imageBinary);
 
             // $publicImageUrl = rtrim(env('APP_URL'), '/') . '/' . ltrim($relativePath, '/');
-            $publicImageUrl = rtrim(config('services.genral.app_url'), '/') . '/' . ltrim($relativePath, '/');
+            $publicImageUrl = rtrim(config('services.general.app_url'), '/') . '/' . ltrim($relativePath, '/');
 
 
             if ($group->chat_id) {

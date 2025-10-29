@@ -21,7 +21,7 @@
 </style>
 
 <body>
-    <h2 style="margin-bottom: 5px;">Statement : {{ env('BOOK_NAME') }}</h2>
+    <h2 style="margin-bottom: 5px;">Statement : {{ config('services.general.book_name') }}</h2>
     <span>Master / Transaction History</span>
     <h4> <span style="text-transform: uppercase;">{{ $type }}</span> Statement of {{ $party_name }}
         <?php if (@$from_date && @$to_date) {

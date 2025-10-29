@@ -238,7 +238,7 @@
                 },
                 success: function(response) {
                     if (response.st === 'success') {
-                        var bookName = "{{ env('BOOK_NAME') }}";
+                        var bookName = "{{ config('services.general.book_name') }}";
                         $('.modal-title').html(bookName);
                         $('#party_name').empty().append(response.data.party_name);
 

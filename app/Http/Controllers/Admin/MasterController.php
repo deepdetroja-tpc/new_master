@@ -512,7 +512,8 @@ class MasterController extends Controller
 
             if (!empty($chatId)) {
                 // $otp = rand(1000, 9999);
-                $instanceId = $this->getDynamicInstanceId($chatId) ?: env('WHATSAPP_INSTANCE_ID');
+                // $instanceId = $this->getDynamicInstanceId($chatId) ?: env('WHATSAPP_INSTANCE_ID');
+                $instanceId = $this->getDynamicInstanceId($chatId) ?: config("services.whatsapp.api_instance_1.instance_id_1");
                 $message = "Your WhatsApp number has been linked successfully.";
                 $this->whatsappService->sendMessage(
                     $chatId,
@@ -1178,7 +1179,8 @@ class MasterController extends Controller
 
     private function getDynamicInstanceId($chatId)
     {
-        $defaultInstance = env('WHATSAPP_INSTANCE_ID');
+        // $defaultInstance = env('WHATSAPP_INSTANCE_ID');
+        $defaultInstance =  config("services.whatsapp.api_instance_1.instance_id_1");
 
         $webhookRow = DB::table('webhook_data')
             ->where('chat_id', $chatId)
@@ -1188,7 +1190,8 @@ class MasterController extends Controller
 
         if ($webhookRow && preg_match('/(\d+)/', $webhookRow->source_account, $match)) {
             $suffix = $match[1]; // e.g. 2
-            $dynamicInstance = env("WHATSAPP_INSTANCE_ID_{$suffix}");
+            // $dynamicInstance = env("WHATSAPP_INSTANCE_ID_{$suffix}");
+            $dynamicInstance = config("services.whatsapp.api_instance_{$suffix}.instance_id_{$suffix}");
             if (!empty($dynamicInstance)) {
                 return $dynamicInstance;
             }
@@ -1988,7 +1991,8 @@ Party: {$receipt['party']}  Amount = {$receipt['amount']}
 Notes: {$receipt['note']}
 User: {$receipt['user']} *";
 
-                    if (env('TELEGRAM_ENABLED') == 1) {
+                    // if (env('TELEGRAM_ENABLED') == 1) {
+                    if (config('services.messaging.telegram.enabled')) {
                         $this->sendMessageToTelegram($chatId, $message);
                     }
                     $msg = array("st" => "success", "msg" => $receipt);
@@ -3912,19 +3916,36 @@ User: {$receipt['user']} *";
                 'created_at' => now(),
             ]);
 
+            // Config::set('mail.mailers.smtp', [
+            //     'transport'  => 'smtp',
+            //     'host'       => env('SMTP_ACC_1_MAIL_HOST'),
+            //     'port'       => env('SMTP_ACC_1_MAIL_PORT'),
+            //     'encryption' => env('SMTP_ACC_1_MAIL_ENCRYPTION', 'tls'),
+            //     'username'   => env('SMTP_ACC_1_MAIL_USERNAME'),
+            //     'password'   => env('SMTP_ACC_1_MAIL_PASSWORD'),
+            //     'timeout'    => null,
+            //     'auth_mode'  => null,
+            // ]);
+
+            // Config::set('mail.from.address', env('SMTP_ACC_1_MAIL_FROM_ADDRESS'));
+            // Config::set('mail.from.name', env('SMTP_ACC_1_MAIL_FROM_NAME', 'Your App'));
+            // Config::set('mail.default', 'smtp');
+
+            $smtp = config('services.book_mail');
+
             Config::set('mail.mailers.smtp', [
                 'transport'  => 'smtp',
-                'host'       => env('SMTP_ACC_1_MAIL_HOST'),
-                'port'       => env('SMTP_ACC_1_MAIL_PORT'),
-                'encryption' => env('SMTP_ACC_1_MAIL_ENCRYPTION', 'tls'),
-                'username'   => env('SMTP_ACC_1_MAIL_USERNAME'),
-                'password'   => env('SMTP_ACC_1_MAIL_PASSWORD'),
+                'host'       => $smtp['host'],
+                'port'       => $smtp['port'],
+                'encryption' => $smtp['encryption'] ?? 'tls',
+                'username'   => $smtp['username'],
+                'password'   => $smtp['password'],
                 'timeout'    => null,
                 'auth_mode'  => null,
             ]);
 
-            Config::set('mail.from.address', env('SMTP_ACC_1_MAIL_FROM_ADDRESS'));
-            Config::set('mail.from.name', env('SMTP_ACC_1_MAIL_FROM_NAME', 'Your App'));
+            Config::set('mail.from.address', $smtp['from']['address']);
+            Config::set('mail.from.name', $smtp['from']['name']);
             Config::set('mail.default', 'smtp');
 
             Mail::to($partyEmail)->send(new EmailAddedConfirmation($partyEmail, $token));
@@ -4008,7 +4029,9 @@ User: {$receipt['user']} *";
 
             $normalizedWpNo = ltrim($partyWpNo, '+') . '@c.us';
             if (!empty($partyWpNo)) {
-                $instanceId = $this->getDynamicInstanceId($partyWpNo) ?: env('WHATSAPP_INSTANCE_ID');
+                // $instanceId = $this->getDynamicInstanceId($partyWpNo) ?: env('WHATSAPP_INSTANCE_ID');
+                $instanceId = $this->getDynamicInstanceId($partyWpNo) ?: config("services.whatsapp.api_instance_1.instance_id_1");
+
                 $wpMessage = "Your WhatsApp number {$partyWpNo} has been successfully linked with our system";
                 $this->whatsappService->sendMessage(
                     $normalizedWpNo,
@@ -4078,7 +4101,9 @@ User: {$receipt['user']} *";
                 $from = $messageData['_data']['from'] ?? null;
 
                 $uniqueMessageId = $messageData['_data']['id']['id'] ?? null;
-                $instanceId = $data['instanceId'] ?? env('WHATSAPP_INSTANCE_ID', '52043');
+                // $instanceId = $data['instanceId'] ?? env('WHATSAPP_INSTANCE_ID', '52043');
+                $instanceId = $data['instanceId'] ?? config("services.whatsapp.api_instance_1.instance_id_1");
+
                 $apiToken = $this->resolveApiToken($instanceId);
                 $sourceAccount = $this->resolveAccountLabel($instanceId);
 
@@ -4385,18 +4410,37 @@ User: {$receipt['user']} *";
         }
     }
 
+    // private function resolveAccountLabel(string $instanceId): string
+    // {
+    //     $envKeys = array_keys($_ENV + $_SERVER);
+
+    //     foreach ($envKeys as $key) {
+    //         if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
+    //             $configuredInstanceId = env($key);
+
+    //             if ($configuredInstanceId === $instanceId) {
+    //                 $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
+    //                 $labelKey = 'WHATSAPP_ACCOUNT_LABEL' . $suffix;
+    //                 return env($labelKey, 'unknown_account');
+    //             }
+    //         }
+    //     }
+
+    //     return 'unknown_account';
+    // }
+
+
+
     private function resolveAccountLabel(string $instanceId): string
     {
-        $envKeys = array_keys($_ENV + $_SERVER);
+        $whatsappConfigs = config('services.whatsapp');
 
-        foreach ($envKeys as $key) {
-            if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
-                $configuredInstanceId = env($key);
-
-                if ($configuredInstanceId === $instanceId) {
-                    $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
-                    $labelKey = 'WHATSAPP_ACCOUNT_LABEL' . $suffix;
-                    return env($labelKey, 'unknown_account');
+        foreach ($whatsappConfigs as $configSet) {
+            foreach ($configSet as $key => $value) {
+                if (Str::startsWith($key, 'instance_id_') && $value === $instanceId) {
+                    $suffix = Str::after($key, 'instance_id_');
+                    $labelKey = 'label_' . $suffix;
+                    return $configSet[$labelKey] ?? 'unknown_account';
                 }
             }
         }
@@ -4404,23 +4448,44 @@ User: {$receipt['user']} *";
         return 'unknown_account';
     }
 
+    // public function resolveApiToken(string $instanceId): string
+    // {
+    //     $envKeys = array_keys($_ENV + $_SERVER);
+
+    //     foreach ($envKeys as $key) {
+    //         if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
+    //             $configuredInstanceId = env($key);
+    //             if ($configuredInstanceId === $instanceId) {
+    //                 $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
+    //                 $tokenKey = 'WHATSAPP_API_KEY' . $suffix;
+    //                 return env($tokenKey, env('WHATSAPP_API_KEY'));
+    //             }
+    //         }
+    //     }
+
+    //     return env('WHATSAPP_API_KEY');
+    // }
+
     public function resolveApiToken(string $instanceId): string
     {
-        $envKeys = array_keys($_ENV + $_SERVER);
+        $whatsappConfigs = config('services.whatsapp');
 
-        foreach ($envKeys as $key) {
-            if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
-                $configuredInstanceId = env($key);
-                if ($configuredInstanceId === $instanceId) {
-                    $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
-                    $tokenKey = 'WHATSAPP_API_KEY' . $suffix;
-                    return env($tokenKey, env('WHATSAPP_API_KEY'));
+        foreach ($whatsappConfigs as $configSet) {
+
+            foreach ($configSet as $key => $value) {
+                if (Str::startsWith($key, 'instance_id_') && $value === $instanceId) {
+                    $suffix = Str::after($key, 'instance_id_');
+                    $apiKeyKey = 'api_key_' . $suffix;
+
+                    return $configSet[$apiKeyKey]
+                        ?? config('services.whatsapp.api_instance_1.api_key_1');
                 }
             }
         }
 
-        return env('WHATSAPP_API_KEY');
+        return config('services.whatsapp.api_instance_1.api_key_1');
     }
+
 
     private function getFileExtensionFromMimeType($mimeType)
     {
@@ -4455,7 +4520,9 @@ User: {$receipt['user']} *";
 
     private function getTelegramFilePath($fileId)
     {
-        $botToken = env('TELEGRAM_BOT_TOKEN');
+        // $botToken = env('TELEGRAM_BOT_TOKEN');
+        $botToken = config('services.telegram.bots.bot_1.token');
+
         $url = "https://api.telegram.org/bot$botToken/getFile?file_id=$fileId";
 
         $response = Http::get($url)->json();
@@ -4467,7 +4534,9 @@ User: {$receipt['user']} *";
 
     private function downloadAndStoreTelegramFile($filePath, $type = 'images', $originalFileName = null)
     {
-        $botToken = env('TELEGRAM_BOT_TOKEN');
+        // $botToken = env('TELEGRAM_BOT_TOKEN');
+        $botToken = config('services.telegram.bots.bot_1.token');
+
         $fileUrl = "https://api.telegram.org/file/bot$botToken/$filePath";
 
         $fileContents = file_get_contents($fileUrl);
@@ -5100,9 +5169,14 @@ User: {$receipt['user']} *";
     {
 
         try {
+            // $tokenMap = [
+            //     env('WHATSAPP_INSTANCE_ID') => env('WHATSAPP_API_KEY'),
+            //     env('WHATSAPP_INSTANCE_ID_2') => env('WHATSAPP_API_KEY_2'),
+            // ];
+
             $tokenMap = [
-                env('WHATSAPP_INSTANCE_ID') => env('WHATSAPP_API_KEY'),
-                env('WHATSAPP_INSTANCE_ID_2') => env('WHATSAPP_API_KEY_2'),
+                config('services.whatsapp.api_instance_1.instance_id_1') => config('services.whatsapp.api_instance_1.api_key_1'),
+                config('services.whatsapp.api_instance_2.instance_id_2') => config('services.whatsapp.api_instance_2.api_key_2'),
             ];
 
             $token = $tokenMap[$instanceId] ?? null;
@@ -5126,7 +5200,8 @@ User: {$receipt['user']} *";
 
     public function handleWhatsappWebhook(Request $request)
     {
-        if (!filter_var(env('WHATSAPP_ENABLED', false), FILTER_VALIDATE_BOOLEAN)) {
+        // if (!filter_var(env('WHATSAPP_ENABLED', false), FILTER_VALIDATE_BOOLEAN)) {
+        if (!filter_var(config('services.messaging.whatsapp.enabled'), FILTER_VALIDATE_BOOLEAN)) {
             \Log::info('whatsapp is disabled');
             return response()->json(['status' => 'whatsapp is disabled'], 200);
         }
@@ -5202,7 +5277,9 @@ User: {$receipt['user']} *";
                 //\Log::info('messageData');
                 //\Log::info($messageData);
                 $serializedId = $messageData['_data']['id']['_serialized'] ?? null;
-                $instanceId = $data['instanceId'] ?? env('WHATSAPP_INSTANCE_ID');
+                // $instanceId = $data['instanceId'] ?? env('WHATSAPP_INSTANCE_ID');
+                $instanceId = $data['instanceId'] ?? config('services.whatsapp.api_instance_1.instance_id_1');
+
                 $groupId1 = $g_id;
                 $chatKey = $g_id ?: $from;
 
@@ -5675,19 +5752,36 @@ User: {$receipt['user']} *";
                         ['token' => $token, 'created_at' => now()]
                     );
 
+                    // Config::set('mail.mailers.smtp', [
+                    //     'transport'  => 'smtp',
+                    //     'host'       => env('SMTP_ACC_1_MAIL_HOST'),
+                    //     'port'       => env('SMTP_ACC_1_MAIL_PORT'),
+                    //     'encryption' => env('SMTP_ACC_1_MAIL_ENCRYPTION', 'tls'),
+                    //     'username'   => env('SMTP_ACC_1_MAIL_USERNAME'),
+                    //     'password'   => env('SMTP_ACC_1_MAIL_PASSWORD'),
+                    //     'timeout'    => null,
+                    //     'auth_mode'  => null,
+                    // ]);
+
+                    // Config::set('mail.from.address', env('SMTP_ACC_1_MAIL_FROM_ADDRESS'));
+                    // Config::set('mail.from.name', env('SMTP_ACC_1_MAIL_FROM_NAME', 'Your App'));
+                    // Config::set('mail.default', 'smtp');
+
+                    $smtp = config('services.book_mail');
+
                     Config::set('mail.mailers.smtp', [
                         'transport'  => 'smtp',
-                        'host'       => env('SMTP_ACC_1_MAIL_HOST'),
-                        'port'       => env('SMTP_ACC_1_MAIL_PORT'),
-                        'encryption' => env('SMTP_ACC_1_MAIL_ENCRYPTION', 'tls'),
-                        'username'   => env('SMTP_ACC_1_MAIL_USERNAME'),
-                        'password'   => env('SMTP_ACC_1_MAIL_PASSWORD'),
+                        'host'       => $smtp['host'],
+                        'port'       => $smtp['port'],
+                        'encryption' => $smtp['encryption'] ?? 'tls',
+                        'username'   => $smtp['username'],
+                        'password'   => $smtp['password'],
                         'timeout'    => null,
                         'auth_mode'  => null,
                     ]);
 
-                    Config::set('mail.from.address', env('SMTP_ACC_1_MAIL_FROM_ADDRESS'));
-                    Config::set('mail.from.name', env('SMTP_ACC_1_MAIL_FROM_NAME', 'Your App'));
+                    Config::set('mail.from.address', $smtp['from']['address']);
+                    Config::set('mail.from.name', $smtp['from']['name']);
                     Config::set('mail.default', 'smtp');
 
                     Mail::to($data['email'])->send(new EmailAddedConfirmation($data['email'], $token));
@@ -6655,22 +6749,42 @@ User: {$receipt['user']} *";
             ->download("{$safeName}.pdf");
     }
 
+    // public function getAllWhatsAppAccounts(): array
+    // {
+    //     $envKeys = array_keys($_ENV + $_SERVER);
+    //     $accounts = [];
+
+    //     foreach ($envKeys as $key) {
+    //         if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
+    //             $instanceId = env($key);
+    //             $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
+    //             $label = env('WHATSAPP_ACCOUNT_LABEL' . $suffix, 'unknown_account');
+    //             $accounts[$instanceId] = $label;
+    //         }
+    //     }
+
+    //     return $accounts;
+    // }
+
     public function getAllWhatsAppAccounts(): array
     {
-        $envKeys = array_keys($_ENV + $_SERVER);
+        $whatsappConfigs = config('services.whatsapp');
         $accounts = [];
 
-        foreach ($envKeys as $key) {
-            if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
-                $instanceId = env($key);
-                $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
-                $label = env('WHATSAPP_ACCOUNT_LABEL' . $suffix, 'unknown_account');
-                $accounts[$instanceId] = $label;
+        foreach ($whatsappConfigs as $configSet) {
+            foreach ($configSet as $key => $value) {
+                if (Str::startsWith($key, 'instance_id_')) {
+                    $suffix = Str::after($key, 'instance_id_');
+                    $labelKey = 'label_' . $suffix;
+
+                    $accounts[$value] = $configSet[$labelKey] ?? 'unknown_account';
+                }
             }
         }
 
         return $accounts;
     }
+
 
     function getJidForInstance(string $instanceId, string $apiKey): ?string
     {
@@ -6824,7 +6938,8 @@ User: {$receipt['user']} *";
         $drwp_chatId = DB::table('party')->where('srn', $drParty->dr_party)->value('whatsapp_chat_id');
         $crwp_chatId = DB::table('party')->where('srn', $drParty->cr_party)->value('whatsapp_chat_id');
 
-        if (env('TELEGRAM_ENABLED') == 1) {
+        // if (env('TELEGRAM_ENABLED') == 1) {
+            if (config('services.messaging.telegram.enabled')) {
             $this->sendMessageToTelegram($dr_chatId, 'New Attachment', null, 'bot_1', $fileUrl);
             $this->sendMessageToTelegram($cr_chatId, 'New Attachment', null, 'bot_1', $fileUrl);
         }
@@ -6832,7 +6947,8 @@ User: {$receipt['user']} *";
         $drInstanceId = $this->getDynamicInstanceId($drwp_chatId);
         $crInstanceId = $this->getDynamicInstanceId($crwp_chatId);
 
-        if (env('WHATSAPP_ENABLED') == 1) {
+        // if (env('WHATSAPP_ENABLED') == 1) {
+            if (config('services.messaging.whatsapp.enabled')) {
             $this->whatsappService->sendMessage($drwp_chatId,  "New Attachment:", false, $drwp_chatId, null, $drInstanceId);
             if ($request->file('attachment')) {
                 $this->whatsappService->sendFile($drwp_chatId, $fileUrl, $newFileName, 'Attachment', $drInstanceId);

@@ -5,7 +5,7 @@
                 <img src="" class="header-brand-img desktop-logo">
             </a>
             <a class="main-header-menu-icon" href="" id="mainSidebarToggle"><span></span></a>
-            <h4><strong>{{ env('BOOK_NAME') }}</strong></h4>
+            <h4><strong>{{ config('services.general.book_name') }}</strong></h4>
         </div>
         <div class="main-header-right">
             <div class="dropdown main-profile-menu">
