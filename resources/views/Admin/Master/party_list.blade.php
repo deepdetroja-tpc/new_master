@@ -411,23 +411,23 @@
                         data: 'details',
                         name: 'details'
                     },
-                    @if (env('TELEGRAM_ENABLED'))
+                    @if (config('services.messaging.telegram.enabled'))
                         {
                             data: 'chat_id',
                             name: 'chat_id'
                         },
                     @endif
-
-                    @if (env('WHATSAPP_ENABLED'))
+                    @if (config('services.messaging.whatsapp.enabled'))
                         {
                             data: 'whatsapp_chat_id',
                             name: 'whatsapp_chat_id'
                         },
-                    @endif {
+                    @endif
+                    {
                         data: 'email',
                         name: 'email'
                     },
-                    @if (env('WHATSAPP_ENABLED'))
+                    @if (config('services.messaging.whatsapp.enabled'))
                         {
                             data: 'whatsapp_no',
                             name: 'whatsapp_no'

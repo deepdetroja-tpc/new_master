@@ -47,5 +47,14 @@ return [
             ],
         ],
     ],
+    'messaging' => [
+        'telegram' => [
+            'enabled' => env('TELEGRAM_ENABLED', 0),
+        ],
+
+        'whatsapp' => [
+            'enabled' => env('WHATSAPP_ENABLED', 0),
+        ],
+    ],
 
 ];
