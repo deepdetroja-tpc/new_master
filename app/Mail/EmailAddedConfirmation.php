@@ -22,6 +22,7 @@ class EmailAddedConfirmation extends Mailable
 
     public function build()
     {
+        $clientUrl = config('services.client.url');
         return $this->subject('Email Added Successfully')
             ->view('emails.added_confirmation')
             ->with([

@@ -853,7 +853,7 @@ class MasterController extends Controller
     //             'info' => @$req->trans_type == 'commission' ? 5 : 0,
     //             'attachment' => $storedFileName ?? '',
     //             'long_note' => $longNotes,
-    //             'status' => "pending"
+    //             // 'status' => "pending"
     //         ];
 
     //         $drdata = $this->checkAmount($type, $drid);
@@ -954,6 +954,7 @@ class MasterController extends Controller
     //     }
     //     return response()->json($msg);
     // }
+
     public function submit_transaction(Request $req)
     {
         $excludeAttachment = $req->exclude_attachment ?? 0;
@@ -1034,48 +1035,65 @@ class MasterController extends Controller
                 'info' => @$req->trans_type == 'commission' ? 5 : 0,
                 'attachment' => $storedFileName ?? '',
                 'long_note' => $longNotes,
-                'status' => "pending"
+                // 'status' => "pending"
             ];
 
             $drdata = $this->checkAmount($type, $drid);
             $crdata = $this->checkAmount($type, $crid);
             if ($req->dr_amount == $drdata && $req->cr_amount == $crdata) {
-                // $insertID = DB::table($stringtable)->insertGetId($data);
+                $isCommission = ($req->trans_type ?? '') === 'commission';
                 $includeAttachment = $req->exclude_attachment ?? 0;
-                $pendingTransaction = PendingTransaction::create([
-                    'user_id'       => Auth::user()->id,
-                    'dr_party'      => $req->dr_party,
-                    'cr_party'      => $req->cr_party,
-                    'currency' => strtoupper($type),
-                    'tr_amount'     => $req->tras_amount,
-                    'status'        => 'pending',
-                    'note'          => $req->description ?? '',
-                    'long_note'     => $longNotes ?? '',
-                    'attachment'    => $storedFileName ?? null,
-                    'timest'        => now(),
-                    'include_attachment' => $includeAttachment,
-                ]);
 
-                // $retrivedata = DB::table("transaction_$type as t")
-                //     ->join('users as u', 'u.id', '=', 't.user_id')
-                //     ->join('party as pd', 'pd.srn', '=', 't.dr_party')
-                //     ->join('party as pc', 'pc.srn', '=', 't.cr_party')
-                //     ->select('t.srn', 'pd.party_name as dr_party', 'pc.party_name as cr_party', 'u.user_name')
-                //     ->where('t.srn', $insertID)
-                //     ->first();
-                $retrivedata = DB::table('pending_transactions as p')
-                    ->join('users as u', 'u.id', '=', 'p.user_id')
-                    ->join('party as pd', 'pd.srn', '=', 'p.dr_party')
-                    ->join('party as pc', 'pc.srn', '=', 'p.cr_party')
-                    ->select(
-                        'p.id as srn',
-                        'pd.party_name as dr_party',
-                        'pc.party_name as cr_party',
-                        'u.user_name'
-                    )
-                    ->where('p.id', $pendingTransaction->id)
-                    ->first();
+                if ($isCommission) {
+                    $insertID = DB::table($stringtable)->insertGetId($data);
+                    \Log::info("callllll");
+                    $retrivedata = DB::table("transaction_$type as t")
+                        ->join('users as u', 'u.id', '=', 't.user_id')
+                        ->join('party as pd', 'pd.srn', '=', 't.dr_party')
+                        ->join('party as pc', 'pc.srn', '=', 't.cr_party')
+                        ->select('t.srn', 'pd.party_name as dr_party', 'pc.party_name as cr_party', 'u.user_name')
+                        ->where('t.srn', $insertID)
+                        ->first();
+                } else {
+                    \Log::info("else pen");
+                    $pendingTransaction = PendingTransaction::create([
+                        'user_id'       => Auth::user()->id,
+                        'dr_party'      => $req->dr_party,
+                        'cr_party'      => $req->cr_party,
+                        'currency' => strtoupper($type),
+                        'tr_amount'     => $req->tras_amount,
+                        'status'        => 'pending',
+                        'note'          => $req->description ?? '',
+                        'long_note'     => $longNotes ?? '',
+                        'attachment'    => $storedFileName ?? null,
+                        'timest'        => now(),
+                        'include_attachment' => $includeAttachment,
+                    ]);
 
+                    $insertID =  $pendingTransaction->id;
+
+                    $retrivedata = DB::table('pending_transactions as p')
+                        ->join('users as u', 'u.id', '=', 'p.user_id')
+                        ->join('party as pd', 'pd.srn', '=', 'p.dr_party')
+                        ->join('party as pc', 'pc.srn', '=', 'p.cr_party')
+                        ->select(
+                            'p.id as srn',
+                            'pd.party_name as dr_party',
+                            'pc.party_name as cr_party',
+                            'u.user_name'
+                        )
+                        ->where('p.id', $insertID)
+                        ->first();
+                }
+
+                // $insertID = DB::table($stringtable)->insertGetId($data);
+
+                // \Log::info("insertID");
+                // \Log::info($insertID);
+
+
+                // \Log::info("inserretrivedatatID");
+                // \Log::info($retrivedata);
                 // $receipt = array(
                 //     'srn' => (strtoupper($type) . '_' . strval($insertID)),
                 //     'date' => date('d-m-Y'),
@@ -1089,7 +1107,7 @@ class MasterController extends Controller
                 // );
 
                 $receipt = [
-                    'srn'         => (strtoupper($type) . '_' . strval($pendingTransaction->id)),
+                    'srn'         => (strtoupper($type) . '_' . strval($insertID)),
                     'date'        => date('d-m-Y'),
                     'dr_party'    => $retrivedata->dr_party,
                     'cr_party'    => $retrivedata->cr_party,
@@ -1101,75 +1119,76 @@ class MasterController extends Controller
                 ];
 
                 $msg = ['st' => 'success', 'msg' => $receipt];
-                //below code is worked for send msg in telegram bot in live domain
-                //not worked in local domain
-                //start code
-                // $date  = date('d-m-Y');
-                // // $srn = "{$type}_{$insertID}";
-                // $responseMessage =
-                //     "Date: *$date*\n" .
-                //     "Type: *$type*\n";
 
-                // if (!empty($srn)) {
-                //     $responseMessage .= "Srn: *$srn*\n";
-                // }
+                //commission-related transactions-send notification
+                if ($isCommission) {
+                    $date  = date('d-m-Y');
+                    $srn = "{$type}_{$insertID}";
+                    $responseMessage =
+                        "Date: *$date*\n" .
+                        "Type: *$type*\n";
 
-                // $dr_chatData = DB::table('party')->where('srn', $req->dr_party)->first();
-                // $cr_chatData = DB::table('party')->where('srn', $req->cr_party)->first();
-                // $dr_chatId = $dr_chatData->chat_id;
-                // $cr_chatId = $cr_chatData->chat_id;
-                // $dr_accNo = $dr_chatData->ac_number;
-                // $cr_accNo = $cr_chatData->ac_number;
+                    if (!empty($srn)) {
+                        $responseMessage .= "Srn: *$srn*\n";
+                    }
 
-                // $responseMessage .=
-                //     "Debit Party: *$dr_accNo*\n" .
-                //     "Credit Party: *$cr_accNo*\n" .
-                //     "Amount: *$req->tras_amount*\n" .
-                //     "Description: *$req->description*\n";
-                // "Note: *$req->note*";
-                // $dr_chatId = DB::table('party')->where('srn', $req->dr_party)->value('chat_id');
-                // $cr_chatId = DB::table('party')->where('srn', $req->cr_party)->value('chat_id');
-                // $drwp_chatId = DB::table('party')->where('srn', $req->dr_party)->value('whatsapp_chat_id');
-                // $crwp_chatId = DB::table('party')->where('srn', $req->cr_party)->value('whatsapp_chat_id');
+                    $dr_chatData = DB::table('party')->where('srn', $req->dr_party)->first();
+                    $cr_chatData = DB::table('party')->where('srn', $req->cr_party)->first();
+                    $dr_chatId = $dr_chatData->chat_id;
+                    $cr_chatId = $cr_chatData->chat_id;
+                    $dr_accNo = $dr_chatData->ac_number;
+                    $cr_accNo = $cr_chatData->ac_number;
 
-                // if (env('TELEGRAM_ENABLED') == 1) {
-                //     if ($excludeAttachment == 1) {
-                //         $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
-                //         $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
-                //     } else {
-                //         $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
-                //         $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
-                //     }
-                // }
+                    $responseMessage .=
+                        "Debit Party: *$dr_accNo*\n" .
+                        "Credit Party: *$cr_accNo*\n" .
+                        "Amount: *$req->tras_amount*\n" .
+                        "Description: *$req->description*\n";
+                    "Note: *$req->note*";
+                    $dr_chatId = DB::table('party')->where('srn', $req->dr_party)->value('chat_id');
+                    $cr_chatId = DB::table('party')->where('srn', $req->cr_party)->value('chat_id');
+                    $drwp_chatId = DB::table('party')->where('srn', $req->dr_party)->value('whatsapp_chat_id');
+                    $crwp_chatId = DB::table('party')->where('srn', $req->cr_party)->value('whatsapp_chat_id');
 
-                // if (env('WHATSAPP_ENABLED') == 1) {
-                //     $drInstanceId = $this->getDynamicInstanceId($drwp_chatId);
-                //     $crInstanceId = $this->getDynamicInstanceId($crwp_chatId);
+                    if (env('TELEGRAM_ENABLED') == 1) {
+                        if ($excludeAttachment == 1) {
+                            $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                            $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                        } else {
+                            $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
+                            $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
+                        }
+                    }
 
-                //     $this->whatsappService->sendMessage(
-                //         $drwp_chatId,
-                //         "Debit Notification:\n" . $responseMessage,
-                //         false,
-                //         $drwp_chatId,
-                //         null,
-                //         $drInstanceId
-                //     );
-                //     if (!$excludeAttachment && $req->hasFile('attachment')) {
-                //         $this->whatsappService->sendFile($drwp_chatId, $fileUrl, $customFileName, 'Attachment', $drInstanceId);
-                //     }
+                    if (env('WHATSAPP_ENABLED') == 1) {
+                        $drInstanceId = $this->getDynamicInstanceId($drwp_chatId);
+                        $crInstanceId = $this->getDynamicInstanceId($crwp_chatId);
 
-                //     $this->whatsappService->sendMessage(
-                //         $crwp_chatId,
-                //         "Credit Notification:\n" . $responseMessage,
-                //         false,
-                //         $crwp_chatId,
-                //         null,
-                //         $crInstanceId,
-                //     );
-                //     if (!$excludeAttachment && $req->hasFile('attachment')) {
-                //         $this->whatsappService->sendFile($crwp_chatId, $fileUrl, $customFileName, 'Attachment', $crInstanceId);
-                //     }
-                // }
+                        $this->whatsappService->sendMessage(
+                            $drwp_chatId,
+                            "Debit Notification:\n" . $responseMessage,
+                            false,
+                            $drwp_chatId,
+                            null,
+                            $drInstanceId
+                        );
+                        if (!$excludeAttachment && $req->hasFile('attachment')) {
+                            $this->whatsappService->sendFile($drwp_chatId, $fileUrl, $customFileName, 'Attachment', $drInstanceId);
+                        }
+
+                        $this->whatsappService->sendMessage(
+                            $crwp_chatId,
+                            "Credit Notification:\n" . $responseMessage,
+                            false,
+                            $crwp_chatId,
+                            null,
+                            $crInstanceId,
+                        );
+                        if (!$excludeAttachment && $req->hasFile('attachment')) {
+                            $this->whatsappService->sendFile($crwp_chatId, $fileUrl, $customFileName, 'Attachment', $crInstanceId);
+                        }
+                    }
+                }
             } else {
                 $msg = ['st' => 'failed', 'msg' => 'Something went wrong Please try again later!'];
             }
@@ -3689,20 +3708,35 @@ User: {$receipt['user']} *";
             // ]);
 
             if ($drid && $crid && $tras_amount > 0 && $note) {
-                $transactionData = [
-                    'timest' => $date,
-                    'user_id' => $userId,
-                    'dr_party' => $drid,
-                    'cr_party' => $crid,
-                    'amount' => $tras_amount,
-                    'note' => $note,
-                    'dr_party_balance' => $drRemain,
-                    'cr_party_balance' => $crRemain,
-                    'info' => ($data['trans_type'] ?? '') === 'commission' ? 5 : 0,
-                    'status' => "pending"
-                ];
+                // $transactionData = [
+                //     'timest' => $date,
+                //     'user_id' => $userId,
+                //     'dr_party' => $drid,
+                //     'cr_party' => $crid,
+                //     'amount' => $tras_amount,
+                //     'note' => $note,
+                //     'dr_party_balance' => $drRemain,
+                //     'cr_party_balance' => $crRemain,
+                //     'info' => ($data['trans_type'] ?? '') === 'commission' ? 5 : 0,
+                // ];
 
-                $insertID = DB::table($stringtable)->insertGetId($transactionData);
+                $pendingTransaction = PendingTransaction::create([
+                    'user_id'       => $userId,
+                    'dr_party'      => $drid,
+                    'cr_party'      => $crid,
+                    'currency' => strtoupper($type),
+                    'tr_amount'     => $tras_amount,
+                    'status'        => 'pending',
+                    'note'          => $note ?? '',
+                    'long_note'     => $longNotes ?? '',
+                    'attachment'    => $storedFileName ?? null,
+                    'timest'        => $date,
+                    // 'include_attachment' => $includeAttachment,
+                ]);
+                $insertID =  $pendingTransaction->id;
+
+
+                // $insertID = DB::table($stringtable)->insertGetId($transactionData);
                 //\Log::info('transactionData:', $transactionData);
                 //\Log::info('insertID: ' . $insertID);
 
@@ -6009,7 +6043,22 @@ User: {$receipt['user']} *";
                     'info' => ($data['trans_type'] ?? '') === 'commission' ? 5 : 0,
                 ];
 
-                $insertID = DB::table($stringtable)->insertGetId($transactionData);
+                $pendingTransaction = PendingTransaction::create([
+                    'user_id'       => $userId,
+                    'dr_party'      => $drid,
+                    'cr_party'      => $crid,
+                    'currency' => strtoupper($type),
+                    'tr_amount'     => $tras_amount,
+                    'status'        => 'pending',
+                    'note'          => $note ?? '',
+                    'long_note'     => $longNotes ?? '',
+                    'attachment'    => $storedFileName ?? null,
+                    'timest'        => $date,
+                    // 'include_attachment' => $includeAttachment,
+                ]);
+                $insertID =  $pendingTransaction->id;
+
+                // $insertID = DB::table($stringtable)->insertGetId($transactionData);
 
                 $srn = $insertID ? "{$type}_{$insertID}" : '';
 
@@ -6018,10 +6067,10 @@ User: {$receipt['user']} *";
                 $responseMessage .= "Debit Party: *$dr_party*\nCredit Party: *$cr_party*\nAmount: *$tras_amount*\nNote: *$note*";
 
                 $this->whatsappService->sendMessage($to, $responseMessage, false, $to, null, $instanceId);
-                $this->whatsappService->sendMessage($dr_chatId, "Debit Notification:\n" . $responseMessage, false, $dr_chatId, null, $instanceId);
-                $this->whatsappService->sendMessage($cr_chatId, "Credit Notification:\n" . $responseMessage, false, $cr_chatId, null, $instanceId);
-                $this->sendMessageToTelegram($dr_telegramId, "Debit Notification:\n" . $responseMessage);
-                $this->sendMessageToTelegram($cr_telegramId, "Credit Notification:\n" . $responseMessage);
+                // $this->whatsappService->sendMessage($dr_chatId, "Debit Notification:\n" . $responseMessage, false, $dr_chatId, null, $instanceId);
+                // $this->whatsappService->sendMessage($cr_chatId, "Credit Notification:\n" . $responseMessage, false, $cr_chatId, null, $instanceId);
+                // $this->sendMessageToTelegram($dr_telegramId, "Debit Notification:\n" . $responseMessage);
+                // $this->sendMessageToTelegram($cr_telegramId, "Credit Notification:\n" . $responseMessage);
                 if (!empty($messageId)) {
                     $this->whatsappService->deleteWhatsappMessage($messageId);
                 }
