@@ -140,8 +140,8 @@ trait DatabaseSetupTrait
 
     private function createPasswordResetsTableIfNotExists(): void
     {
-        if (!Schema::hasTable('portal_password_resets')) {
-            Schema::create('portal_password_resets', function (Blueprint $table) {
+        if (!Schema::hasTable('portal_password_reset_tokens')) {
+            Schema::create('portal_password_reset_tokens', function (Blueprint $table) {
                 $table->string('email')->index();
                 $table->string('token');
                 $table->timestamp('created_at')->nullable();
