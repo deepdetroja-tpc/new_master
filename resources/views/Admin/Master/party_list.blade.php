@@ -153,14 +153,14 @@
                                         <th>Party Name</th>
                                         <th>AC Number</th>
                                         <th>Details</th>
-                                        @if (env('TELEGRAM_ENABLED'))
+                                        @if (config('services.messaging.telegram.enabled'))
                                             <th>Chat ID</th>
                                         @endif
-                                        @if (env('WHATSAPP_ENABLED'))
+                                        @if (config('services.messaging.whatsapp.enabled'))
                                             <th>Whatsapp Chat ID</th>
                                         @endif
                                         <th>Email</th>
-                                        @if (env('WHATSAPP_ENABLED'))
+                                        @if (config('services.messaging.whatsapp.enabled'))
                                             <th>Whatsapp No</th>
                                         @endif
                                     </tr>
@@ -422,8 +422,7 @@
                             data: 'whatsapp_chat_id',
                             name: 'whatsapp_chat_id'
                         },
-                    @endif
-                    {
+                    @endif {
                         data: 'email',
                         name: 'email'
                     },
@@ -433,7 +432,6 @@
                             name: 'whatsapp_no'
                         }
                     @endif
-
                 ]
             });
         }
