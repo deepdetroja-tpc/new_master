@@ -216,7 +216,7 @@
                     <a class="nav-link" href="{{ route('exchange.report') }}"><i class="far fa-file-text"></i><span
                             class="sidemenu-label">Exchange Report</span></a>
                 </li>
-                @if (env('TELEGRAM_ENABLED') == 1 || env('WHATSAPP_ENABLED') == 1)
+                 @if (config('services.messaging.telegram.enabled') || config('services.messaging.whatsapp.enabled'))
                     @if (($user && $user->user_name == 'jp') || $user->user_name == 'test')
                         <li class="nav-item {{ @$data['title'] == 'webhook' ? 'active' : '' }}">
                             <a class="nav-link" href="{{ route('webhook.data') }}">
@@ -226,7 +226,7 @@
                         </li>
                     @endif
                 @endif
-                @if (env('TELEGRAM_ENABLED') == 1 || env('WHATSAPP_ENABLED') == 1)
+                @if (config('services.messaging.telegram.enabled') || config('services.messaging.whatsapp.enabled'))
                     <li class="nav-item {{ @$title == 'cron' ? 'active' : '' }}">
                         <a class="nav-link" href="{{ route('get.cron') }}"><i class="far fa-file-text"></i><span
                                 class="sidemenu-label">Cron</span></a>
@@ -356,7 +356,7 @@
                                 class="far fa-file-text"></i><span class="sidemenu-label">Exchange Report</span></a>
                     </li>
                 @endif
-                @if (env('TELEGRAM_ENABLED') == 1 || env('WHATSAPP_ENABLED') == 1)
+                @if (config('services.messaging.telegram.enabled') || config('services.messaging.whatsapp.enabled'))
                     @if (($user && $user->user_name == 'jp') || $user->user_name == 'test')
                         <li class="nav-item {{ @$data['title'] == 'webhook' ? 'active' : '' }}">
                             <a class="nav-link" href="{{ route('webhook.data') }}">
@@ -366,7 +366,7 @@
                         </li>
                     @endif
                 @endif
-                @if (env('TELEGRAM_ENABLED') == 1 || env('WHATSAPP_ENABLED') == 1)
+                @if (config('services.messaging.telegram.enabled') || config('services.messaging.whatsapp.enabled'))
                     <li class="nav-item {{ @$title == 'cron' ? 'active' : '' }}">
                         <a class="nav-link" href="{{ route('get.cron') }}"><i class="far fa-file-text"></i><span
                                 class="sidemenu-label">Cron</span></a>

@@ -65,7 +65,7 @@ class BroadCastImageToAllParties extends Command
             foreach ($chunk as $party) {
                 try {
                     if ($party->chat_id) {
-                        if (env('TELEGRAM_ENABLED') == 1) {
+                        if (config('services.messaging.telegram.enabled')) {
                             $this->sendToTelegram($party->chat_id, $type === 'image' ? $imagePath : null, $type === 'text' ? $messageText : null, $chunkStartTime);
                         } else {
                             Log::info("Telegram Service Disable");
@@ -73,7 +73,7 @@ class BroadCastImageToAllParties extends Command
                     }
 
                     if ($party->whatsapp_chat_id) {
-                        if (env('WHATSAPP_ENABLED') == 1) {
+                        if (config('services.messaging.whatsapp.enabled')) {
                             $this->sendToWhatsApp($party->whatsapp_chat_id, $type === 'image' ? $imagePath : null, $type === 'text' ? $messageText : null, $chunkStartTime);
                         } else {
                             Log::info("Whatsapp Service Disable");
@@ -98,7 +98,7 @@ class BroadCastImageToAllParties extends Command
      */
     private function sendToTelegram($chatId, $imagePath = null, $message = null, $sendTime = null)
     {
-        $token = env('TELEGRAM_BOT_TOKEN');
+        $token = config("services.telegram.bots.bot_1.token");
         if ($imagePath) {
             $url = "https://api.telegram.org/bot{$token}/sendPhoto";
             $response = Http::attach('photo', file_get_contents($imagePath), basename($imagePath))
@@ -169,14 +169,18 @@ class BroadCastImageToAllParties extends Command
             ->orderByDesc('id')
             ->first();
 
-        $dynamicInstanceId = env('WHATSAPP_INSTANCE_ID');
-        $dynamicApiKey = env('WHATSAPP_API_KEY');
+        // $dynamicInstanceId = env('WHATSAPP_INSTANCE_ID');
+        // $dynamicApiKey = env('WHATSAPP_API_KEY');
+        $dynamicInstanceId = config("services.whatsapp.api_instance_1.instance_id_1");
+        $dynamicApiKey = config("services.whatsapp.api_instance_1.api_key_1");
 
         if ($webhookRow && isset($webhookRow->source_account)) {
             if (preg_match('/(\d+)/', $webhookRow->source_account, $match)) {
                 $suffix = $match[1];
-                $dynamicInstanceId = env("WHATSAPP_INSTANCE_ID_{$suffix}", $dynamicInstanceId);
-                $dynamicApiKey = env("WHATSAPP_API_KEY_{$suffix}", $dynamicApiKey);
+                // $dynamicInstanceId = env("WHATSAPP_INSTANCE_ID_{$suffix}", $dynamicInstanceId);
+                // $dynamicApiKey = env("WHATSAPP_API_KEY_{$suffix}", $dynamicApiKey);
+                $dynamicInstanceId = config("services.whatsapp.api_instance_{$suffix}.instance_id_{$suffix}", $dynamicInstanceId);
+                $dynamicApiKey = config("services.whatsapp.api_instance_{$suffix}.api_key_{$suffix}", $dynamicApiKey);
             }
         }
 
