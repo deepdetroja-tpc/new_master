@@ -3101,7 +3101,8 @@ User: {$receipt['user']} *";
 
     public function handleWebhook(Request $request, $bot_id)
     {
-        if (!filter_var(env('TELEGRAM_ENABLED', false), FILTER_VALIDATE_BOOLEAN)) {
+        // if (!filter_var(env('TELEGRAM_ENABLED', false), FILTER_VALIDATE_BOOLEAN)) {
+        if (!filter_var(config('services.messaging.telegram.enabled'), FILTER_VALIDATE_BOOLEAN)) {
             \Log::info("Telegram is disabled");
             return response()->json(['status' => 'telegram is disabled'], 200);
         }
@@ -3117,8 +3118,9 @@ User: {$receipt['user']} *";
             'body' => $request->all(),
         ];
 
-        $expectedToken = env('TELEGRAM_SECRET_TOKEN');
         $receivedToken = $request->header('X-Telegram-Bot-Api-Secret-Token');
+        // $expectedToken = env('TELEGRAM_SECRET_TOKEN');
+        $expectedToken = config('services.messaging.telegram.token');
 
         if ($receivedToken !== $expectedToken) {
             return response()->json(['error' => 'Unauthorized'], 200);
@@ -3149,6 +3151,7 @@ User: {$receipt['user']} *";
         $isFirstBotToRespond = Cache::add($duplicateKey, true, 5); // 5 seconds window
 
         try {
+            \Log::info('reached');
             $this->dispatchAsync(fn() => $this->storeWebhookData($data, 'telegram', $bot_id), 'storeWebhookData');
 
             // Only one bot replies
@@ -4201,13 +4204,25 @@ User: {$receipt['user']} *";
                 $type = in_array($chatType, ['group', 'supergroup', 'channel']) ? 'group' : 'personal';
                 $data['type'] = $type;
                 $rawData = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+                \Log::info($bot_id);
+                \Log::info('bot_id');
+                // if ($bot_id === 'bot_1') {
+                //     $botToken = env('TELEGRAM_BOT_TOKEN');
+                //     $botIdSuffix = '1';
+                // } elseif (preg_match('/^bot_(\d+)$/', $bot_id, $matches)) {
+                //     $botIdSuffix = $matches[1];
+                //     $botToken = env('TELEGRAM_BOT_TOKEN_' . $botIdSuffix);
+                // } else {
+                //     $botToken = null;
+                //     $botIdSuffix = null;
+                // }
 
                 if ($bot_id === 'bot_1') {
-                    $botToken = env('TELEGRAM_BOT_TOKEN');
+                    $botToken = config('services.telegram.bots.bot_1.token');
                     $botIdSuffix = '1';
                 } elseif (preg_match('/^bot_(\d+)$/', $bot_id, $matches)) {
                     $botIdSuffix = $matches[1];
-                    $botToken = env('TELEGRAM_BOT_TOKEN_' . $botIdSuffix);
+                    $botToken = config("services.telegram.bots.bot_{$botIdSuffix}.token");
                 } else {
                     $botToken = null;
                     $botIdSuffix = null;
@@ -6914,6 +6929,7 @@ User: {$receipt['user']} *";
 
     public function pending_transaction(Request $request)
     {
+        $user = Auth::user();
         if ($request->ajax()) {
             // Fetch all records from pending_transactions table
             $pendingData = DB::table('pending_transactions as p')
@@ -6956,6 +6972,7 @@ User: {$receipt['user']} *";
         }
 
         $data['title'] = 'Pending Transaction';
+        $data['user_type'] = $user->type;
         return view('Admin.Master.pending_transaction', $data);
     }
 
@@ -7200,7 +7217,7 @@ User: {$receipt['user']} *";
                 null,
                 $crInstanceId,
             );
-            if (!$excludeAttachment && $fileUrl) {
+            if ($excludeAttachment == 1 && $fileUrl) {
                 $this->whatsappService->sendFile($crwp_chatId, $fileUrl, $customFileName, 'Attachment', $crInstanceId);
             }
         }

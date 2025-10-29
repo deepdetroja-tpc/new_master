@@ -78,6 +78,7 @@ return [
     'messaging' => [
         'telegram' => [
             'enabled' => env('TELEGRAM_ENABLED', 0),
+            'token' => env('TELEGRAM_SECRET_TOKEN'),
         ],
 
         'whatsapp' => [
