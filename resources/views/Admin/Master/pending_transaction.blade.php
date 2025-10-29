@@ -84,6 +84,7 @@
         });
 
         $(document).ready(function() {
+            const USER_TYPE = {{ $user_type }};
             var table = $('#pending-transactions-table').DataTable({
                 processing: true,
                 serverSide: true,
@@ -118,75 +119,15 @@
                         orderable: false,
                         searchable: false
                     },
-                ]
+                ],
+                initComplete: function() {
+                    // ✅ Hide "Status" column if user type ≠ 1
+                    if (USER_TYPE !== 1) {
+                        table.column(6).visible(false);
+                    }
+                }
             });
 
-            // $(document).on('change', '.status-dropdown', function() {
-            //     var srn = $(this).data('srn');
-            //     var currency = $(this).data('currency');
-            //     var status = $(this).val();
-            //     var row = $(this).closest('tr');
-            //     var dropdown = $(this);
-
-            //     Swal.fire({
-            //         title: 'Are you sure?',
-            //         text: "Do you want to change the status to '" + status + "'?",
-            //         icon: 'warning',
-            //         showCancelButton: true,
-            //         confirmButtonColor: '#3085d6',
-            //         cancelButtonColor: '#d33',
-            //         confirmButtonText: 'Yes, change it!',
-            //         cancelButtonText: 'Cancel',
-            //         customClass: {
-            //             popup: 'custom-swal',
-            //             title: 'custom-swal-title',
-            //             content: 'custom-content'
-            //         }
-            //     }).then((result) => {
-            //         if (result.isConfirmed) {
-            //             $.ajax({
-            //                 url: "{{ route('update_status') }}",
-            //                 type: "POST",
-            //                 data: {
-            //                     _token: "{{ csrf_token() }}",
-            //                     srn: srn,
-            //                     currency: currency,
-            //                     status: status
-            //                 },
-            //                 success: function(res) {
-            //                     if (res.success) {
-            //                         Swal.fire({
-            //                             icon: 'success',
-            //                             title: 'Updated!',
-            //                             text: 'Transaction status has been changed successfully.',
-            //                             timer: 1500,
-            //                             showConfirmButton: false
-            //                         });
-            //                         // Remove the row after success
-            //                         table.row(row).remove().draw(false);
-            //                     } else {
-            //                         Swal.fire({
-            //                             icon: 'error',
-            //                             title: 'Error!',
-            //                             text: res.message ||
-            //                                 'Something went wrong!'
-            //                         });
-            //                     }
-            //                 },
-            //                 error: function() {
-            //                     Swal.fire({
-            //                         icon: 'error',
-            //                         title: 'Failed!',
-            //                         text: 'Unable to update the status. Try again later.'
-            //                     });
-            //                 }
-            //             });
-            //         } else {
-            //             // Reset dropdown selection if user cancels
-            //             dropdown.val('pending');
-            //         }
-            //     });
-            // });
             $(document).on('change', '.status-dropdown', function() {
                 var srn = $(this).data('srn');
                 var currency = $(this).data('currency');

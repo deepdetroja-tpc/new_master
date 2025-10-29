@@ -6913,6 +6913,7 @@ User: {$receipt['user']} *";
 
     public function pending_transaction(Request $request)
     {
+        $user = Auth::user();
         if ($request->ajax()) {
             // Fetch all records from pending_transactions table
             $pendingData = DB::table('pending_transactions as p')
@@ -6955,6 +6956,7 @@ User: {$receipt['user']} *";
         }
 
         $data['title'] = 'Pending Transaction';
+        $data['user_type'] = $user->type;
         return view('Admin.Master.pending_transaction', $data);
     }
 
@@ -7199,7 +7201,7 @@ User: {$receipt['user']} *";
                 null,
                 $crInstanceId,
             );
-            if (!$excludeAttachment && $fileUrl) {
+            if ($excludeAttachment == 1 && $fileUrl) {
                 $this->whatsappService->sendFile($crwp_chatId, $fileUrl, $customFileName, 'Attachment', $crInstanceId);
             }
         }

@@ -25,3 +25,4 @@ yarn-error.log
 /.zed
 /config/visible_modules.php
 /config/selected_parties.php
+public/temp
