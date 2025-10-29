@@ -138,16 +138,16 @@ trait DatabaseSetupTrait
         }
     }
 
-    // private function createPasswordResetsTableIfNotExists(): void
-    // {
-    //     if (!Schema::hasTable('password_resets')) {
-    //         Schema::create('password_resets', function (Blueprint $table) {
-    //             $table->string('email')->index();
-    //             $table->string('token');
-    //             $table->timestamp('created_at')->nullable();
-    //         });
-    //     }
-    // }
+    private function createPasswordResetsTableIfNotExists(): void
+    {
+        if (!Schema::hasTable('portal_password_resets')) {
+            Schema::create('portal_password_resets', function (Blueprint $table) {
+                $table->string('email')->index();
+                $table->string('token');
+                $table->timestamp('created_at')->nullable();
+            });
+        }
+    }
 
     private function addOrModifyColumn(string $table, string $column, string $addDefinition, string $modifyDefinition = null, string $logLabel = ''): void
     {

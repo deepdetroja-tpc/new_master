@@ -397,7 +397,7 @@ class MasterController extends Controller
         try {
             // 🧩 Create reset token
             $token = Str::random(60);
-            DB::table('password_resets')->updateOrInsert(
+            DB::table('portal_password_resets')->updateOrInsert(
                 ['email' => $email],
                 ['token' => $token, 'created_at' => Carbon::now()]
             );
@@ -3908,9 +3908,9 @@ User: {$receipt['user']} *";
             );
 
             $token = Str::random(60);
-            DB::table('password_resets')->where('email', $partyEmail)->delete();
+            DB::table('portal_password_resets')->where('email', $partyEmail)->delete();
 
-            DB::table('password_resets')->insert([
+            DB::table('portal_password_resets')->insert([
                 'email'      => $partyEmail,
                 'token'      => $token,
                 'created_at' => now(),
@@ -5747,7 +5747,7 @@ User: {$receipt['user']} *";
             if ($update) {
                 try {
                     $token = Str::random(60);
-                    DB::table('password_resets')->updateOrInsert(
+                    DB::table('portal_password_resets')->updateOrInsert(
                         ['email' => $data['email']],
                         ['token' => $token, 'created_at' => now()]
                     );
