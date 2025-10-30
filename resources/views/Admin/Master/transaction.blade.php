@@ -341,15 +341,13 @@
             <div class="form-group">
                 <label class="float-left">Attachment</label>
                 <input type="file" id="attachment" class="form-control">
-                <span class="float-left tx-danger attachment_data_error error_text py-2"></span>
-
-                <!-- New checkbox -->
                 <div class="form-check mt-2">
                     <input type="checkbox" class="form-check-input" id="exclude_attachment" name="include_attachment"
                         value="1">
                     <label class="form-check-label" for="exclude_attachment">Include attachment in the
                         notification</label>
                 </div>
+                <span class="float-left tx-danger attachment_data_error error_text py-2"></span>
             </div>
         </div>
 
