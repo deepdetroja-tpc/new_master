@@ -7034,18 +7034,20 @@ User: {$receipt['user']} *";
         $existingNote = DB::table("transaction_$type")
             ->where('srn', $srn)
             ->value('long_note');
-
         $timestampedNote = $newNote . ' [' . date('Y-m-d H:i:s') . ']';
 
-        if ($existingNote && trim($existingNote) !== '') {
-            $updatedNotes = $existingNote . ', ' . $timestampedNote;
-        } else {
-            $updatedNotes = $timestampedNote;
-        }
+        if (!empty($newNote) && trim($newNote) !== '') {
 
-        DB::table("transaction_$type")
-            ->where('srn', $srn)
-            ->update(['long_note' => $updatedNotes]);
+            if ($existingNote && trim($existingNote) !== '') {
+                $updatedNotes = $existingNote . ', ' . $timestampedNote;
+            } else {
+                $updatedNotes = $timestampedNote;
+            }
+
+            DB::table("transaction_$type")
+                ->where('srn', $srn)
+                ->update(['long_note' => $updatedNotes]);
+        }
 
         return response()->json(['status' => 'success']);
     }
