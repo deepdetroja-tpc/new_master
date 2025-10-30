@@ -6988,7 +6988,7 @@ User: {$receipt['user']} *";
         $crwp_chatId = DB::table('party')->where('srn', $drParty->cr_party)->value('whatsapp_chat_id');
 
         // if (env('TELEGRAM_ENABLED') == 1) {
-            if (config('services.messaging.telegram.enabled')) {
+        if (config('services.messaging.telegram.enabled')) {
             $this->sendMessageToTelegram($dr_chatId, 'New Attachment', null, 'bot_1', $fileUrl);
             $this->sendMessageToTelegram($cr_chatId, 'New Attachment', null, 'bot_1', $fileUrl);
         }
@@ -6997,7 +6997,7 @@ User: {$receipt['user']} *";
         $crInstanceId = $this->getDynamicInstanceId($crwp_chatId);
 
         // if (env('WHATSAPP_ENABLED') == 1) {
-            if (config('services.messaging.whatsapp.enabled')) {
+        if (config('services.messaging.whatsapp.enabled')) {
             $this->whatsappService->sendMessage($drwp_chatId,  "New Attachment:", false, $drwp_chatId, null, $drInstanceId);
             if ($request->file('attachment')) {
                 $this->whatsappService->sendFile($drwp_chatId, $fileUrl, $newFileName, 'Attachment', $drInstanceId);
@@ -7127,6 +7127,30 @@ User: {$receipt['user']} *";
                 ->addColumn('timest', function ($row) {
                     return date("d-m-Y H:i", strtotime($row->timest));
                 })
+                ->editColumn('currency', function ($row) {
+                    $currency = strtoupper($row->currency);
+
+                    // 🎨 Define a set of reusable background colors (Bootstrap or custom)
+                    $bgColors = [
+                        'badge badge-primary',
+                        'badge badge-secondary',
+                        'badge badge-success',
+                        'badge badge-danger',
+                        'badge badge-warning',
+                        'badge badge-info',
+                        // 'badge badge-light',
+                        'badge badge-dark',
+                    ];
+
+                    // 🔢 Assign color by currency hash (loops if > 7)
+                    $index = crc32($currency) % count($bgColors);
+                    $colorClass = $bgColors[$index];
+
+                    // 💬 Return the badge HTML
+                    return '<span class="badge ' . $colorClass . ' px-2 py-1" style="font-size: 15px;">'
+                        . $currency .
+                        '</span>';
+                })
                 ->addColumn('status_action', function ($row) {
                     return '
                     <select class="form-control form-control-sm status-dropdown" 
@@ -7138,7 +7162,7 @@ User: {$receipt['user']} *";
                     </select>
                 ';
                 })
-                ->rawColumns(['status_action'])
+                ->rawColumns(['status_action', 'currency'])
                 ->make(true);
         }
 
