@@ -151,10 +151,10 @@
                                         <th>Srn</th>
                                         <th>User</th>
                                         <th>Group Name</th>
-                                        @if (env('TELEGRAM_ENABLED'))
+                                        @if (config('services.messaging.telegram.enabled'))
                                             <th>Chat ID</th>
                                         @endif
-                                        @if (env('WHATSAPP_ENABLED'))
+                                        @if (config('services.messaging.whatsapp.enabled'))
                                             <th>Whatsapp Chat ID</th>
                                         @endif
                                     </tr>
@@ -311,13 +311,13 @@
                         data: 'group_name',
                         name: 'group_name'
                     },
-                    @if (env('TELEGRAM_ENABLED'))
+                    @if (config('services.messaging.telegram.enabled'))
                         {
                             data: 'chat_id',
                             name: 'chat_id'
                         },
                     @endif
-                    @if (env('WHATSAPP_ENABLED'))
+                    @if (config('services.messaging.whatsapp.enabled'))
                         {
                             data: 'whatsapp_chat_id',
                             name: 'whatsapp_chat_id'

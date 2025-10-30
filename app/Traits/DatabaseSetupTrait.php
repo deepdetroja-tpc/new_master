@@ -22,11 +22,12 @@ trait DatabaseSetupTrait
         $this->createTransactionTableIfNotExists('transaction_inr');
         $this->createTransactionTableIfNotExists('transaction_usd');
         $this->createWebhookDataTableIfNotExists();
-        // $this->createPasswordResetsTableIfNotExists();
+        $this->createPasswordResetsTableIfNotExists();
         $this->createCacheLocksTableIfNotExists();
         $this->createCacheTableIfNotExists();
         $this->createUsersTableIfNotExists();
-         $this->createSessionsTableIfNotExists();
+        $this->createSessionsTableIfNotExists();
+        $this->createPendingTransactionsTableIfNotExists();
     }
 
 
@@ -114,7 +115,12 @@ trait DatabaseSetupTrait
                 `attachment` VARCHAR(255) NULL
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
         ");
-        }
+        } 
+        // else {
+        //     if (!Schema::hasColumn($tableName, 'status')) {
+        //         DB::statement("ALTER TABLE `{$tableName}` ADD `status` VARCHAR(50) NULL AFTER `attachment`");
+        //     }
+        // }
     }
 
     private function createCronSettingTableIfNotExists(): void
@@ -132,16 +138,16 @@ trait DatabaseSetupTrait
         }
     }
 
-    // private function createPasswordResetsTableIfNotExists(): void
-    // {
-    //     if (!Schema::hasTable('password_resets')) {
-    //         Schema::create('password_resets', function (Blueprint $table) {
-    //             $table->string('email')->index();
-    //             $table->string('token');
-    //             $table->timestamp('created_at')->nullable();
-    //         });
-    //     }
-    // }
+    private function createPasswordResetsTableIfNotExists(): void
+    {
+        if (!Schema::hasTable('portal_password_reset_tokens')) {
+            Schema::create('portal_password_reset_tokens', function (Blueprint $table) {
+                $table->string('email')->index();
+                $table->string('token');
+                $table->timestamp('created_at')->nullable();
+            });
+        }
+    }
 
     private function addOrModifyColumn(string $table, string $column, string $addDefinition, string $modifyDefinition = null, string $logLabel = ''): void
     {
@@ -208,6 +214,28 @@ trait DatabaseSetupTrait
                 $table->text('user_agent')->nullable();
                 $table->longText('payload');
                 $table->integer('last_activity')->index();
+            });
+        }
+    }
+
+    private function createPendingTransactionsTableIfNotExists(): void
+    {
+        if (!Schema::hasTable('pending_transactions')) {
+            Schema::create('pending_transactions', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('user_id');
+                $table->unsignedBigInteger('dr_party');
+                $table->unsignedBigInteger('cr_party');
+                $table->string('currency', 10)->nullable();
+                $table->integer('tr_amount')->nullable();
+                $table->string('status', 50)->nullable();
+                $table->timestamp('timest')->useCurrent(); // Default current timestamp
+                $table->longText('note');
+                $table->longText('long_note')->nullable();
+                $table->string('attachment', 255)->nullable();
+                $table->boolean('include_attachment')->default(false)
+                    ->comment('1 = include attachment in notification, 0 = exclude');
+                $table->timestamps();
             });
         }
     }

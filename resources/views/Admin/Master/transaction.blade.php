@@ -345,7 +345,7 @@
 
                 <!-- New checkbox -->
                 <div class="form-check mt-2">
-                    <input type="checkbox" class="form-check-input" id="exclude_attachment">
+                    <input type="checkbox" class="form-check-input" id="exclude_attachment" name="include_attachment"  value="1">
                     <label class="form-check-label" for="exclude_attachment">Include attachment in the
                         notification</label>
                 </div>
@@ -752,8 +752,8 @@
                         data: 'attachment',
                         name: 'attachment',
                         render: function(data, type, row) {
-                            var telegramEnabled = {{ env('TELEGRAM_ENABLED', 0) }};
-                            var whatsappEnabled = {{ env('WHATSAPP_ENABLED', 0) }};
+                            var telegramEnabled = {{ config('services.messaging.telegram.enabled') }};
+                            var whatsappEnabled = {{ config('services.messaging.whatsapp.enabled') }};
                             var attachmentEnabled = telegramEnabled || whatsappEnabled;
 
                             if (row.attachment_url) {
@@ -888,7 +888,7 @@
                     if (response.st == 'success') {
                         $('.spinner-border').addClass('d-none');
                         $('#confirm-no, #save_data').prop('disabled', false);
-                        var bookName = "{{ env('BOOK_NAME') }}";
+                        var bookName = "{{ config('services.general.book_name') }}";
                         var swal_html = `
                         <div id="copySuccessAlert" class="alert alert-success" style="display: none;">Table content copied successfully!</div>
                         <div style="margin-top:10px;">

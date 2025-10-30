@@ -154,6 +154,13 @@
                             <span class="sidemenu-label">Transaction {{ strtoupper($type) }}</span></a>
                     </li>
                 @endforeach
+
+                <li class="nav-item {{ @$title == 'pending_transaction' ? 'active' : '' }}">
+                    <a class="nav-link" href="{{ url('/pending_transaction') }}"><i class="far fa-file-text"></i><span
+                            class="sidemenu-label">Pending
+                            Transaction</span></a>
+                </li>
+
                 <li class="nav-item {{ @$title == 'exchange_currency' ? 'active' : '' }}">
                     <a class="nav-link" href="{{ url('/exchange_currency') }}"><i
                             class="fa-solid fa-money-bills"></i><span class="sidemenu-label">Exchange
@@ -209,7 +216,7 @@
                     <a class="nav-link" href="{{ route('exchange.report') }}"><i class="far fa-file-text"></i><span
                             class="sidemenu-label">Exchange Report</span></a>
                 </li>
-                @if (env('TELEGRAM_ENABLED') == 1 || env('WHATSAPP_ENABLED') == 1)
+                 @if (config('services.messaging.telegram.enabled') || config('services.messaging.whatsapp.enabled'))
                     @if (($user && $user->user_name == 'jp') || $user->user_name == 'test')
                         <li class="nav-item {{ @$data['title'] == 'webhook' ? 'active' : '' }}">
                             <a class="nav-link" href="{{ route('webhook.data') }}">
@@ -219,7 +226,7 @@
                         </li>
                     @endif
                 @endif
-                @if (env('TELEGRAM_ENABLED') == 1 || env('WHATSAPP_ENABLED') == 1)
+                @if (config('services.messaging.telegram.enabled') || config('services.messaging.whatsapp.enabled'))
                     <li class="nav-item {{ @$title == 'cron' ? 'active' : '' }}">
                         <a class="nav-link" href="{{ route('get.cron') }}"><i class="far fa-file-text"></i><span
                                 class="sidemenu-label">Cron</span></a>
@@ -259,6 +266,14 @@
                         </li>
                     @endif
                 @endforeach
+
+                @if (is_array($enabledModules) && in_array('pending_transaction', $enabledModules))
+                    <li class="nav-item {{ @$title == 'pending_transaction' ? 'active' : '' }}">
+                        <a class="nav-link" href="{{ url('/pending_transaction') }}"><i
+                                class="far fa-file-text"></i><span class="sidemenu-label">Pending
+                                Transaction</span></a>
+                    </li>
+                @endif
 
                 @if (is_array($enabledModules) && in_array('exchange_currency', $enabledModules))
                     {{-- @if (in_array('exchange_currency', $enabledModules)) --}}
@@ -341,7 +356,7 @@
                                 class="far fa-file-text"></i><span class="sidemenu-label">Exchange Report</span></a>
                     </li>
                 @endif
-                @if (env('TELEGRAM_ENABLED') == 1 || env('WHATSAPP_ENABLED') == 1)
+                @if (config('services.messaging.telegram.enabled') || config('services.messaging.whatsapp.enabled'))
                     @if (($user && $user->user_name == 'jp') || $user->user_name == 'test')
                         <li class="nav-item {{ @$data['title'] == 'webhook' ? 'active' : '' }}">
                             <a class="nav-link" href="{{ route('webhook.data') }}">
@@ -351,7 +366,7 @@
                         </li>
                     @endif
                 @endif
-                @if (env('TELEGRAM_ENABLED') == 1 || env('WHATSAPP_ENABLED') == 1)
+                @if (config('services.messaging.telegram.enabled') || config('services.messaging.whatsapp.enabled'))
                     <li class="nav-item {{ @$title == 'cron' ? 'active' : '' }}">
                         <a class="nav-link" href="{{ route('get.cron') }}"><i class="far fa-file-text"></i><span
                                 class="sidemenu-label">Cron</span></a>

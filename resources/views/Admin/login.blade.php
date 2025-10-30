@@ -24,7 +24,7 @@
         <div class="row text-center pl-0 pr-0 ml-0 mr-0">
             <div class="col-lg-3 d-block mx-auto">
                 <div class="text-center mb-2">
-                    <h3>{{ env('BOOK_NAME') }}</h3>
+                    <h3>{{ config('services.general.book_name') }}</h3>
                     <!-- <img src="{{ asset ('assets/images/logo.png') }}" class="header-brand-img" alt="logo"> -->
                 </div>
                 <div class="card custom-card">

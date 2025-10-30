@@ -443,7 +443,7 @@
                         var from__Currency = document.getElementById('from_currency').value
                             .toUpperCase();
                         var to__Currency = document.getElementById('to_currency').value.toUpperCase();
-                        var bookName = "{{ env('BOOK_NAME') }}";
+                        var bookName = "{{ config('services.general.book_name') }}";
 
                         var swal_html = `
                             <div id="copySuccessAlert" class="alert alert-success" style="display: none; text-align: center; margin-top: 10px; color: green;">

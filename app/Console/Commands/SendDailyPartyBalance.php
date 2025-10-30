@@ -122,10 +122,12 @@ class SendDailyPartyBalance extends Command
                         }
 
                         file_put_contents($savePath, $imageBinary);
-                        $publicImageUrl = rtrim(env('APP_URL'), '/') . '/' . ltrim($relativePath, '/');
+                        // $publicImageUrl = rtrim(env('APP_URL'), '/') . '/' . ltrim($relativePath, '/');
+                        $publicImageUrl = rtrim(config('services.general.app_url'), '/') . '/' . ltrim($relativePath, '/');
 
                         if ($party->chat_id) {
-                            if (env('TELEGRAM_ENABLED') == 1) {
+                            if (config('services.messaging.telegram.enabled')) {
+                                // if (env('TELEGRAM_ENABLED') == 1) {
                                 $this->sendToTelegram($party->chat_id, $publicImageUrl);
                             } else {
                                 Log::info("Telegram Service Disable");
@@ -133,7 +135,8 @@ class SendDailyPartyBalance extends Command
                         }
 
                         if ($party->whatsapp_chat_id) {
-                            if (env('WHATSAPP_ENABLED') == 1) {
+                            // if (env('WHATSAPP_ENABLED') == 1) {
+                            if (config('services.messaging.whatsapp.enabled')) {
                                 $this->sendToWhatsApp($party->whatsapp_chat_id, $publicImageUrl);
                             } else {
                                 Log::info("Whatsapp Service Disable");
@@ -288,10 +291,13 @@ class SendDailyPartyBalance extends Command
             }
             file_put_contents($savePath, $imageBinary);
 
-            $publicImageUrl = rtrim(env('APP_URL'), '/') . '/' . ltrim($relativePath, '/');
+            // $publicImageUrl = rtrim(env('APP_URL'), '/') . '/' . ltrim($relativePath, '/');
+            $publicImageUrl = rtrim(config('services.general.app_url'), '/') . '/' . ltrim($relativePath, '/');
+
 
             if ($group->chat_id) {
-                if (env('TELEGRAM_ENABLED') == 1) {
+                // if (env('TELEGRAM_ENABLED') == 1) {
+                if (config('services.messaging.telegram.enabled')) {
                     $this->sendToTelegram($group->chat_id, $publicImageUrl);
                 } else {
                     Log::info("Telegram Service Disable");
@@ -299,7 +305,8 @@ class SendDailyPartyBalance extends Command
             }
 
             if ($group->whatsapp_chat_id) {
-                if (env('WHATSAPP_ENABLED') == 1) {
+                // if (env('WHATSAPP_ENABLED') == 1) {
+                if (config('services.messaging.whatsapp.enabled')) {
                     $this->sendToWhatsApp($group->whatsapp_chat_id, $publicImageUrl);
                 } else {
                     Log::info("Whatsapp Service Disable");
@@ -504,7 +511,8 @@ class SendDailyPartyBalance extends Command
     private function sendToTelegram($chatId, $imageUrl)
     {
 
-        $token = env('TELEGRAM_BOT_TOKEN');
+        // $token = env('TELEGRAM_BOT_TOKEN');
+        $token = config("services.telegram.bots.bot_1.token");
         $url = "https://api.telegram.org/bot{$token}/sendPhoto";
 
         //$relativePath = str_replace(public_path(), '', $imagePath);
@@ -574,9 +582,10 @@ class SendDailyPartyBalance extends Command
         //\Log::info('webhookRow');
         //\Log::info((array) $webhookRow);
 
-        $dynamicInstanceId = env('WHATSAPP_INSTANCE_ID');
-        $dynamicApiKey = env('WHATSAPP_API_KEY');
-
+        // $dynamicInstanceId = env('WHATSAPP_INSTANCE_ID');
+        // $dynamicApiKey = env('WHATSAPP_API_KEY');
+        $dynamicInstanceId = config("services.whatsapp.api_instance_1.instance_id_1");
+        $dynamicApiKey = config("services.whatsapp.api_instance_1.api_key_1");
         //\Log::info('first dynamicInstanceId');
         //\Log::info($dynamicInstanceId);
         //\Log::info($dynamicApiKey);
@@ -590,7 +599,8 @@ class SendDailyPartyBalance extends Command
             $foundInGroup = false;
 
             foreach ($instanceac as $dynamicInstanceId => $label) {
-                $dynamicApiKey = env("WHATSAPP_API_KEY_" . $label) ?: env("WHATSAPP_API_KEY");
+                // $dynamicApiKey = env("WHATSAPP_API_KEY_" . $label) ?: env("WHATSAPP_API_KEY");
+                $dynamicApiKey = config("services.whatsapp.api_instance_{$label}.api_key_{$label}") ?: config("services.whatsapp.api_instance_1.api_key_1");
                 $senderJid = $this->getJidForInstance($dynamicInstanceId, $dynamicApiKey);
                 //\Log::info("Checking instance: {$dynamicInstanceId} JID: {$senderJid}");
 
@@ -659,8 +669,10 @@ class SendDailyPartyBalance extends Command
         if ($webhookRow && isset($webhookRow->source_account)) {
             if (preg_match('/(\d+)/', $webhookRow->source_account, $match)) {
                 $suffix = $match[1]; // e.g., '2'
-                $dynamicInstanceId = env("WHATSAPP_INSTANCE_ID_{$suffix}", $dynamicInstanceId);
-                $dynamicApiKey = env("WHATSAPP_API_KEY_{$suffix}", $dynamicApiKey);
+                // $dynamicInstanceId = env("WHATSAPP_INSTANCE_ID_{$suffix}", $dynamicInstanceId);
+                // $dynamicApiKey = env("WHATSAPP_API_KEY_{$suffix}", $dynamicApiKey);
+                $dynamicInstanceId = config("services.whatsapp.api_instance_{$suffix}.instance_id_{$suffix}", $dynamicInstanceId);
+                $dynamicApiKey = config("services.whatsapp.api_instance_{$suffix}.api_key_{$suffix}", $dynamicApiKey);
             }
         }
 
@@ -801,18 +813,34 @@ class SendDailyPartyBalance extends Command
         }
     }
 
+    // private function resolveAccountLabel(string $instanceId): string
+    // {
+    //     $envKeys = array_keys($_ENV + $_SERVER);
+
+    //     foreach ($envKeys as $key) {
+    //         if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
+    //             $configuredInstanceId = env($key);
+
+    //             if ($configuredInstanceId === $instanceId) {
+    //                 $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
+    //                 $labelKey = 'WHATSAPP_ACCOUNT_LABEL' . $suffix;
+    //                 return env($labelKey, 'unknown_account');
+    //             }
+    //         }
+    //     }
+
+    //     return 'unknown_account';
+    // }
+
     private function resolveAccountLabel(string $instanceId): string
     {
-        $envKeys = array_keys($_ENV + $_SERVER);
+        $whatsappConfigs = config('services.whatsapp');
 
-        foreach ($envKeys as $key) {
-            if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
-                $configuredInstanceId = env($key);
-
-                if ($configuredInstanceId === $instanceId) {
-                    $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
-                    $labelKey = 'WHATSAPP_ACCOUNT_LABEL' . $suffix;
-                    return env($labelKey, 'unknown_account');
+        foreach ($whatsappConfigs as $key => $configSet) {
+            foreach ($configSet as $configKey => $value) {
+                if (Str::startsWith($configKey, 'instance_id') && $value === $instanceId) {
+                    $suffix = Str::after($configKey, 'instance_id_');
+                    return $configSet['label_' . $suffix] ?? 'unknown_account';
                 }
             }
         }
@@ -848,17 +876,35 @@ class SendDailyPartyBalance extends Command
         });
     }
 
+    // public function getAllWhatsAppAccounts(): array
+    // {
+    //     $envKeys = array_keys($_ENV + $_SERVER);
+    //     $accounts = [];
+
+    //     foreach ($envKeys as $key) {
+    //         if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
+    //             $instanceId = env($key);
+    //             $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
+    //             $label = env('WHATSAPP_ACCOUNT_LABEL' . $suffix, 'unknown_account');
+    //             $accounts[$instanceId] = $label;
+    //         }
+    //     }
+
+    //     return $accounts;
+    // }
+
     public function getAllWhatsAppAccounts(): array
     {
-        $envKeys = array_keys($_ENV + $_SERVER);
+        $whatsappConfigs = config('services.whatsapp');
         $accounts = [];
 
-        foreach ($envKeys as $key) {
-            if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
-                $instanceId = env($key);
-                $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
-                $label = env('WHATSAPP_ACCOUNT_LABEL' . $suffix, 'unknown_account');
-                $accounts[$instanceId] = $label;
+        foreach ($whatsappConfigs as $configSet) {
+            foreach ($configSet as $key => $value) {
+                if (Str::startsWith($key, 'instance_id_')) {
+                    $suffix = Str::after($key, 'instance_id_');
+                    $labelKey = 'label_' . $suffix;
+                    $accounts[$value] = $configSet[$labelKey] ?? 'unknown_account';
+                }
             }
         }
 

@@ -32,9 +32,14 @@ class TwoFactorService
 
     protected function sendSms($number, $otp)
     {
-        $sid    = env('TWILIO_SID_ACC_1');
-        $token  = env('TWILIO_TOKEN_ACC_1');
-        $from   = env('TWILIO_PHONE_NUMBER_ACC_1');
+        // $sid    = env('TWILIO_SID_ACC_1');
+        // $token  = env('TWILIO_TOKEN_ACC_1');
+        // $from   = env('TWILIO_PHONE_NUMBER_ACC_1');
+        $twilio = config('services.twilio');
+
+        $sid   = $twilio['sid'];
+        $token = $twilio['token'];
+        $from  = $twilio['from'];
 
         $message = "Your two factor verification code is: $otp";
 
@@ -60,21 +65,40 @@ class TwoFactorService
     protected function sendEmail($email, $otp)
     {
         try {
-            Config::set('mail.mailers.smtp_acc_1', [
-                'transport' => 'smtp',
-                'host' => env('SMTP_ACC_1_MAIL_HOST'),
-                'port' => env('SMTP_ACC_1_MAIL_PORT'),
-                'encryption' => env('SMTP_ACC_1_MAIL_ENCRYPTION'),
-                'username' => env('SMTP_ACC_1_MAIL_USERNAME'),
-                'password' => env('SMTP_ACC_1_MAIL_PASSWORD'),
-                'timeout' => null,
-                'auth_mode' => null,
+            // Config::set('mail.mailers.smtp_acc_1', [
+            //     'transport' => 'smtp',
+            //     'host' => env('SMTP_ACC_1_MAIL_HOST'),
+            //     'port' => env('SMTP_ACC_1_MAIL_PORT'),
+            //     'encryption' => env('SMTP_ACC_1_MAIL_ENCRYPTION'),
+            //     'username' => env('SMTP_ACC_1_MAIL_USERNAME'),
+            //     'password' => env('SMTP_ACC_1_MAIL_PASSWORD'),
+            //     'timeout' => null,
+            //     'auth_mode' => null,
+            // ]);
+
+            // Config::set('mail.from.address', env('SMTP_ACC_1_MAIL_FROM_ADDRESS'));
+            // Config::set('mail.from.name', env('SMTP_ACC_1_MAIL_FROM_NAME'));
+
+            // Mail::mailer('smtp_acc_1')->to($email)->send(new OtpCodeMail($otp));
+
+            $smtp = config('services.book_mail');
+
+            Config::set('mail.mailers.smtp', [
+                'transport'  => 'smtp',
+                'host'       => $smtp['host'],
+                'port'       => $smtp['port'],
+                'encryption' => $smtp['encryption'] ?? 'tls',
+                'username'   => $smtp['username'],
+                'password'   => $smtp['password'],
+                'timeout'    => null,
+                'auth_mode'  => null,
             ]);
 
-            Config::set('mail.from.address', env('SMTP_ACC_1_MAIL_FROM_ADDRESS'));
-            Config::set('mail.from.name', env('SMTP_ACC_1_MAIL_FROM_NAME'));
+            Config::set('mail.from.address', $smtp['from']['address']);
+            Config::set('mail.from.name', $smtp['from']['name']);
+            Config::set('mail.default', 'smtp');
 
-            Mail::mailer('smtp_acc_1')->to($email)->send(new OtpCodeMail($otp));
+            Mail::mailer('smtp')->to($email)->send(new OtpCodeMail($otp));
 
             Log::info("OTP email sent to {$email} successfully. Code: {$otp}");
         } catch (\Exception $e) {
@@ -84,8 +108,12 @@ class TwoFactorService
 
     protected function sendWhatsApp($number, $otp)
     {
-        $instanceId = env('WHATSAPP_INSTANCE_ID');
-        $apiKey = env('WHATSAPP_API_KEY');
+        // $instanceId = env('WHATSAPP_INSTANCE_ID');
+        $instanceId = config("services.whatsapp.api_instance_1.instance_id_1");
+        // $apiKey = env('WHATSAPP_API_KEY');
+        $apiKey = config("services.whatsapp.api_instance_1.api_key_1");
+
+         
 
         $message = "Your two factor verification code is: $otp";
         $chatId = ltrim($number, '+') . '@c.us';

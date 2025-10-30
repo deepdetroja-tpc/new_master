@@ -30,6 +30,7 @@ use App\Exports\ChatMessagesExport;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\EmailAddedConfirmation;
+use App\Models\PendingTransaction;
 use Illuminate\Support\Facades\Crypt;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -296,12 +297,75 @@ class MasterController extends Controller
         }
     }
 
+    // public function addEmail(Request $request)
+    // {
+    //     $table = $request->input('table', 'party');
+    //     $partyId = $request->input('party_id');
+    //     $whereColumn = $table === 'party' ? 'srn' : 'id';
+
+    //     $rules = [
+    //         'email' => [
+    //             'required',
+    //             'email',
+    //             Rule::unique($table, 'email')->ignore($partyId, $whereColumn),
+    //         ],
+    //     ];
+
+    //     $validator = Validator::make($request->all(), $rules);
+
+    //     if ($validator->fails()) {
+    //         return response()->json(['error' => $validator->errors()->toArray()]);
+    //     }
+
+    //     $email = $request->email;
+
+    //     $data = [
+    //         'email' => $email,
+    //         'timest' => now(),
+    //     ];
+
+    //     $update = DB::table($table)->where($whereColumn, $partyId)->update($data);
+
+    //     if ($update) {
+    //         try {
+    //             $token = Str::random(60);
+    //             DB::table('password_resets')->updateOrInsert(
+    //                 ['email' => $email],
+    //                 ['token' => $token, 'created_at' => now()]
+    //             );
+
+    //             Config::set('mail.mailers.smtp', [
+    //                 'transport'  => 'smtp',
+    //                 'host'       => env('SMTP_ACC_1_MAIL_HOST'),
+    //                 'port'       => env('SMTP_ACC_1_MAIL_PORT'),
+    //                 'encryption' => env('SMTP_ACC_1_MAIL_ENCRYPTION', 'tls'),
+    //                 'username'   => env('SMTP_ACC_1_MAIL_USERNAME'),
+    //                 'password'   => env('SMTP_ACC_1_MAIL_PASSWORD'),
+    //                 'timeout'    => null,
+    //                 'auth_mode'  => null,
+    //             ]);
+
+    //             Config::set('mail.from.address', env('SMTP_ACC_1_MAIL_FROM_ADDRESS'));
+    //             Config::set('mail.from.name', env('SMTP_ACC_1_MAIL_FROM_NAME', 'Your App'));
+    //             Config::set('mail.default', 'smtp');
+
+    //             Mail::to($email)->send(new EmailAddedConfirmation($email, $token));
+    //         } catch (\Exception $e) {
+    //             \Log::error("Email send failed: " . $e->getMessage());
+    //         }
+
+    //         return response()->json(['st' => 'success', 'msg' => 'Party email added and confirmation sent']);
+    //     } else {
+    //         return response()->json(['st' => 'error', 'msg' => 'Failed to add']);
+    //     }
+    // }
     public function addEmail(Request $request)
     {
         $table = $request->input('table', 'party');
         $partyId = $request->input('party_id');
         $whereColumn = $table === 'party' ? 'srn' : 'id';
 
+        // 🧩 Validation
         $rules = [
             'email' => [
                 'required',
@@ -318,6 +382,7 @@ class MasterController extends Controller
 
         $email = $request->email;
 
+        // 🧩 Update the email in DB
         $data = [
             'email' => $email,
             'timest' => now(),
@@ -325,37 +390,45 @@ class MasterController extends Controller
 
         $update = DB::table($table)->where($whereColumn, $partyId)->update($data);
 
-        if ($update) {
-            try {
-                $token = Str::random(60);
-                DB::table('password_resets')->updateOrInsert(
-                    ['email' => $email],
-                    ['token' => $token, 'created_at' => now()]
-                );
+        if (!$update) {
+            return response()->json(['st' => 'error', 'msg' => 'Failed to add email']);
+        }
 
-                Config::set('mail.mailers.smtp', [
-                    'transport'  => 'smtp',
-                    'host'       => env('SMTP_ACC_1_MAIL_HOST'),
-                    'port'       => env('SMTP_ACC_1_MAIL_PORT'),
-                    'encryption' => env('SMTP_ACC_1_MAIL_ENCRYPTION', 'tls'),
-                    'username'   => env('SMTP_ACC_1_MAIL_USERNAME'),
-                    'password'   => env('SMTP_ACC_1_MAIL_PASSWORD'),
-                    'timeout'    => null,
-                    'auth_mode'  => null,
-                ]);
+        try {
+            // 🧩 Create reset token
+            $token = Str::random(60);
+            DB::table('portal_password_reset_tokens')->updateOrInsert(
+                ['email' => $email],
+                ['token' => $token, 'created_at' => Carbon::now()]
+            );
 
-                Config::set('mail.from.address', env('SMTP_ACC_1_MAIL_FROM_ADDRESS'));
-                Config::set('mail.from.name', env('SMTP_ACC_1_MAIL_FROM_NAME', 'Your App'));
-                Config::set('mail.default', 'smtp');
+            $smtp = config('services.book_mail');
 
-                Mail::to($email)->send(new EmailAddedConfirmation($email, $token));
-            } catch (\Exception $e) {
-                \Log::error("Email send failed: " . $e->getMessage());
-            }
+            Config::set('mail.mailers.smtp', [
+                'transport'  => 'smtp',
+                'host'       => $smtp['host'],
+                'port'       => $smtp['port'],
+                'encryption' => $smtp['encryption'] ?? 'tls',
+                'username'   => $smtp['username'],
+                'password'   => $smtp['password'],
+                'timeout'    => null,
+                'auth_mode'  => null,
+            ]);
 
-            return response()->json(['st' => 'success', 'msg' => 'Party email added and confirmation sent']);
-        } else {
-            return response()->json(['st' => 'error', 'msg' => 'Failed to add']);
+            Config::set('mail.from.address', $smtp['from']['address']);
+            Config::set('mail.from.name', $smtp['from']['name']);
+            Config::set('mail.default', 'smtp');
+
+            // 🧩 Send email
+            Mail::to($email)->send(new EmailAddedConfirmation($email, $token));
+
+            return response()->json([
+                'st' => 'success',
+                'msg' => 'Party email added and confirmation sent successfully',
+            ]);
+        } catch (\Exception $e) {
+            \Log::error("Email send failed: " . $e->getMessage());
+            return response()->json(['st' => 'error', 'msg' => 'Email sending failed']);
         }
     }
 
@@ -439,7 +512,8 @@ class MasterController extends Controller
 
             if (!empty($chatId)) {
                 // $otp = rand(1000, 9999);
-                $instanceId = $this->getDynamicInstanceId($chatId) ?: env('WHATSAPP_INSTANCE_ID');
+                // $instanceId = $this->getDynamicInstanceId($chatId) ?: env('WHATSAPP_INSTANCE_ID');
+                $instanceId = $this->getDynamicInstanceId($chatId) ?: config("services.whatsapp.api_instance_1.instance_id_1");
                 $message = "Your WhatsApp number has been linked successfully.";
                 $this->whatsappService->sendMessage(
                     $chatId,
@@ -657,6 +731,8 @@ class MasterController extends Controller
                         't.attachment',
                         't.long_note'
                     )
+                    // ->where('t.status', 'success')
+                    // ->orWhereNull('t.status')
                     ->orderBY('srn', 'desc')
                     ->get();
 
@@ -696,6 +772,188 @@ class MasterController extends Controller
             return abort(404);
         }
     }
+
+    // public function submit_transaction(Request $req)
+    // {
+    //     $excludeAttachment = $req->exclude_attachment ?? 0;
+    //     $rules = array(
+    //         'dr_party' => 'required',
+    //         'cr_party' => 'required',
+    //         'tras_amount' => 'required|numeric',
+    //         // 'note' => 'required',
+    //         'type' => 'required',
+    //     );
+    //     $validator = Validator::make($req->all(), $rules);
+    //     if ($validator->fails()) {
+    //         return response()->json(['error' => $validator->errors()->toArray()]);
+    //     } else {
+    //         $drRemain = round($req->dr_amount) - round($req->tras_amount);
+    //         $crRemain = round($req->cr_amount) + round($req->tras_amount);
+    //         $type = $req->type;
+    //         $drid = $req->dr_party;
+    //         $crid = $req->cr_party;
+    //         $amount = $req->tras_amount;
+    //         $stringtable = "transaction_$type";
+
+    //         $recentTransaction = DB::table($stringtable)
+    //             ->where(function ($query) use ($drid, $crid) {
+    //                 $query->where('dr_party', $drid)->where('cr_party', $crid)
+    //                     ->orWhere('dr_party', $crid)->where('cr_party', $drid);
+    //             })
+    //             // ->where('user_id',Auth::User()->id)
+    //             ->where('amount', $amount)
+    //             ->where('timest', '>=', now()->subMinutes(10))
+    //             ->first();
+
+    //         if ($recentTransaction) {
+    //             $timePassed = now()->diffInMinutes(Carbon::parse($recentTransaction->timest));
+    //             if ($timePassed < 10) {
+    //                 $timeRemaining = 10 + $timePassed;
+    //                 $timeRemaining = number_format($timeRemaining, 2);
+    //                 return response()->json([
+    //                     'st' => 'failed',
+    //                     'msg' => "Please wait for $timeRemaining minutes before sending another same transaction."
+    //                 ]);
+    //             }
+    //         }
+    //         $fileUrl = null;
+    //         $customFileName = null;
+    //         // if ($req->hasFile('attachment')) {
+    //         //     $file = $req->file('attachment');
+    //         //     $extension = $file->getClientOriginalExtension();
+    //         //     $customFileName = $req->customFieldName . '.' . $extension;
+    //         //     $file->storeAs('public/attachments', $customFileName);
+    //         //     $storedFileName = 'attachments/' . $customFileName;
+    //         //     $fileUrl = asset(Storage::url($storedFileName));
+    //         // }
+    //         if ($req->hasFile('attachment')) {
+    //             $file = $req->file('attachment');
+    //             $extension = $file->getClientOriginalExtension();
+    //             $customFileName = $req->customFieldName . '.' . $extension;
+    //             $storedFileName = 'transaction/' . $customFileName;
+    //             Storage::disk('s3')->put($storedFileName, file_get_contents($file), 'private');
+    //             // $fileUrl = Storage::disk('s3')->url($storedFileName);
+    //             $fileUrl = Storage::disk('s3')->temporaryUrl($storedFileName, now()->addMinutes(10));
+    //         }
+    //         $longNotes = '';
+
+    //         if ($req->note) {
+    //             $longNotes = $req->note . ' [' . date('Y-m-d H:i:s') . ']';
+    //         }
+
+    //         $data = [
+    //             'timest' => date('Y-m-d H:i:s'),
+    //             'user_id' => Auth::User()->id,
+    //             'dr_party' => $req->dr_party,
+    //             'cr_party' => $req->cr_party,
+    //             'amount' => $req->tras_amount,
+    //             'note' => $req->description ?? '',
+    //             'dr_party_balance' => $drRemain,
+    //             'cr_party_balance' => $crRemain,
+    //             'info' => @$req->trans_type == 'commission' ? 5 : 0,
+    //             'attachment' => $storedFileName ?? '',
+    //             'long_note' => $longNotes,
+    //             // 'status' => "pending"
+    //         ];
+
+    //         $drdata = $this->checkAmount($type, $drid);
+    //         $crdata = $this->checkAmount($type, $crid);
+    //         if ($req->dr_amount == $drdata && $req->cr_amount == $crdata) {
+    //             $insertID = DB::table($stringtable)->insertGetId($data);
+    //             $retrivedata = DB::table("transaction_$type as t")
+    //                 ->join('users as u', 'u.id', '=', 't.user_id')
+    //                 ->join('party as pd', 'pd.srn', '=', 't.dr_party')
+    //                 ->join('party as pc', 'pc.srn', '=', 't.cr_party')
+    //                 ->select('t.srn', 'pd.party_name as dr_party', 'pc.party_name as cr_party', 'u.user_name')
+    //                 ->where('t.srn', $insertID)
+    //                 ->first();
+    //             $receipt = array(
+    //                 'srn' => (strtoupper($type) . '_' . strval($insertID)),
+    //                 'date' => date('d-m-Y'),
+    //                 'dr_party' => $retrivedata->dr_party,
+    //                 'cr_party' => $retrivedata->cr_party,
+    //                 'note' => $req->note,
+    //                 'amount' => $req->tras_amount,
+    //                 'user' => Auth::User()->user_name,
+    //                 'type' => $type,
+    //                 'description' => $req->description
+    //             );
+    //             $msg = ['st' => 'success', 'msg' => $receipt];
+    //             //below code is worked for send msg in telegram bot in live domain
+    //             //not worked in local domain
+    //             //start code
+    //             $date  = date('d-m-Y');
+    //             $srn = "{$type}_{$insertID}";
+    //             $responseMessage =
+    //                 "Date: *$date*\n" .
+    //                 "Type: *$type*\n";
+
+    //             if (!empty($srn)) {
+    //                 $responseMessage .= "Srn: *$srn*\n";
+    //             }
+
+    //             $dr_chatData = DB::table('party')->where('srn', $req->dr_party)->first();
+    //             $cr_chatData = DB::table('party')->where('srn', $req->cr_party)->first();
+    //             $dr_chatId = $dr_chatData->chat_id;
+    //             $cr_chatId = $cr_chatData->chat_id;
+    //             $dr_accNo = $dr_chatData->ac_number;
+    //             $cr_accNo = $cr_chatData->ac_number;
+
+    //             $responseMessage .=
+    //                 "Debit Party: *$dr_accNo*\n" .
+    //                 "Credit Party: *$cr_accNo*\n" .
+    //                 "Amount: *$req->tras_amount*\n" .
+    //                 "Description: *$req->description*\n";
+    //             // "Note: *$req->note*";
+    //             $dr_chatId = DB::table('party')->where('srn', $req->dr_party)->value('chat_id');
+    //             $cr_chatId = DB::table('party')->where('srn', $req->cr_party)->value('chat_id');
+    //             $drwp_chatId = DB::table('party')->where('srn', $req->dr_party)->value('whatsapp_chat_id');
+    //             $crwp_chatId = DB::table('party')->where('srn', $req->cr_party)->value('whatsapp_chat_id');
+
+    //             if (env('TELEGRAM_ENABLED') == 1) {
+    //                 if ($excludeAttachment == 1) {
+    //                     $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+    //                     $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+    //                 } else {
+    //                     $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
+    //                     $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
+    //                 }
+    //             }
+
+    //             if (env('WHATSAPP_ENABLED') == 1) {
+    //                 $drInstanceId = $this->getDynamicInstanceId($drwp_chatId);
+    //                 $crInstanceId = $this->getDynamicInstanceId($crwp_chatId);
+
+    //                 $this->whatsappService->sendMessage(
+    //                     $drwp_chatId,
+    //                     "Debit Notification:\n" . $responseMessage,
+    //                     false,
+    //                     $drwp_chatId,
+    //                     null,
+    //                     $drInstanceId
+    //                 );
+    //                 if (!$excludeAttachment && $req->hasFile('attachment')) {
+    //                     $this->whatsappService->sendFile($drwp_chatId, $fileUrl, $customFileName, 'Attachment', $drInstanceId);
+    //                 }
+
+    //                 $this->whatsappService->sendMessage(
+    //                     $crwp_chatId,
+    //                     "Credit Notification:\n" . $responseMessage,
+    //                     false,
+    //                     $crwp_chatId,
+    //                     null,
+    //                     $crInstanceId,
+    //                 );
+    //                 if (!$excludeAttachment && $req->hasFile('attachment')) {
+    //                     $this->whatsappService->sendFile($crwp_chatId, $fileUrl, $customFileName, 'Attachment', $crInstanceId);
+    //                 }
+    //             }
+    //         } else {
+    //             $msg = ['st' => 'failed', 'msg' => 'Something went wrong Please try again later!'];
+    //         }
+    //     }
+    //     return response()->json($msg);
+    // }
 
     public function submit_transaction(Request $req)
     {
@@ -777,98 +1035,158 @@ class MasterController extends Controller
                 'info' => @$req->trans_type == 'commission' ? 5 : 0,
                 'attachment' => $storedFileName ?? '',
                 'long_note' => $longNotes,
+                // 'status' => "pending"
             ];
 
             $drdata = $this->checkAmount($type, $drid);
             $crdata = $this->checkAmount($type, $crid);
             if ($req->dr_amount == $drdata && $req->cr_amount == $crdata) {
-                $insertID = DB::table($stringtable)->insertGetId($data);
-                $retrivedata = DB::table("transaction_$type as t")
-                    ->join('users as u', 'u.id', '=', 't.user_id')
-                    ->join('party as pd', 'pd.srn', '=', 't.dr_party')
-                    ->join('party as pc', 'pc.srn', '=', 't.cr_party')
-                    ->select('t.srn', 'pd.party_name as dr_party', 'pc.party_name as cr_party', 'u.user_name')
-                    ->where('t.srn', $insertID)
-                    ->first();
-                $receipt = array(
-                    'srn' => (strtoupper($type) . '_' . strval($insertID)),
-                    'date' => date('d-m-Y'),
-                    'dr_party' => $retrivedata->dr_party,
-                    'cr_party' => $retrivedata->cr_party,
-                    'note' => $req->note,
-                    'amount' => $req->tras_amount,
-                    'user' => Auth::User()->user_name,
-                    'type' => $type,
-                    'description' => $req->description
-                );
+                $isCommission = ($req->trans_type ?? '') === 'commission';
+                $includeAttachment = $req->exclude_attachment ?? 0;
+
+                if ($isCommission) {
+                    $insertID = DB::table($stringtable)->insertGetId($data);
+                    \Log::info("callllll");
+                    $retrivedata = DB::table("transaction_$type as t")
+                        ->join('users as u', 'u.id', '=', 't.user_id')
+                        ->join('party as pd', 'pd.srn', '=', 't.dr_party')
+                        ->join('party as pc', 'pc.srn', '=', 't.cr_party')
+                        ->select('t.srn', 'pd.party_name as dr_party', 'pc.party_name as cr_party', 'u.user_name')
+                        ->where('t.srn', $insertID)
+                        ->first();
+                } else {
+                    \Log::info("else pen");
+                    $pendingTransaction = PendingTransaction::create([
+                        'user_id'       => Auth::user()->id,
+                        'dr_party'      => $req->dr_party,
+                        'cr_party'      => $req->cr_party,
+                        'currency' => strtoupper($type),
+                        'tr_amount'     => $req->tras_amount,
+                        'status'        => 'pending',
+                        'note'          => $req->description ?? '',
+                        'long_note'     => $longNotes ?? '',
+                        'attachment'    => $storedFileName ?? null,
+                        'timest'        => now(),
+                        'include_attachment' => $includeAttachment,
+                    ]);
+
+                    $insertID =  $pendingTransaction->id;
+
+                    $retrivedata = DB::table('pending_transactions as p')
+                        ->join('users as u', 'u.id', '=', 'p.user_id')
+                        ->join('party as pd', 'pd.srn', '=', 'p.dr_party')
+                        ->join('party as pc', 'pc.srn', '=', 'p.cr_party')
+                        ->select(
+                            'p.id as srn',
+                            'pd.party_name as dr_party',
+                            'pc.party_name as cr_party',
+                            'u.user_name'
+                        )
+                        ->where('p.id', $insertID)
+                        ->first();
+                }
+
+                // $insertID = DB::table($stringtable)->insertGetId($data);
+
+                // \Log::info("insertID");
+                // \Log::info($insertID);
+
+
+                // \Log::info("inserretrivedatatID");
+                // \Log::info($retrivedata);
+                // $receipt = array(
+                //     'srn' => (strtoupper($type) . '_' . strval($insertID)),
+                //     'date' => date('d-m-Y'),
+                //     'dr_party' => $retrivedata->dr_party,
+                //     'cr_party' => $retrivedata->cr_party,
+                //     'note' => $req->note,
+                //     'amount' => $req->tras_amount,
+                //     'user' => Auth::User()->user_name,
+                //     'type' => $type,
+                //     'description' => $req->description
+                // );
+
+                $receipt = [
+                    'srn'         => (strtoupper($type) . '_' . strval($insertID)),
+                    'date'        => date('d-m-Y'),
+                    'dr_party'    => $retrivedata->dr_party,
+                    'cr_party'    => $retrivedata->cr_party,
+                    'note'        => $req->note,
+                    'amount'      => $req->tras_amount,
+                    'user'        => Auth::user()->user_name,
+                    'type'        => $type,
+                    'description' => $req->description,
+                ];
+
                 $msg = ['st' => 'success', 'msg' => $receipt];
-                //below code is worked for send msg in telegram bot in live domain
-                //not worked in local domain
-                //start code
-                $date  = date('d-m-Y');
-                $srn = "{$type}_{$insertID}";
-                $responseMessage =
-                    "Date: *$date*\n" .
-                    "Type: *$type*\n";
 
-                if (!empty($srn)) {
-                    $responseMessage .= "Srn: *$srn*\n";
-                }
+                //commission-related transactions-send notification
+                if ($isCommission) {
+                    $date  = date('d-m-Y');
+                    $srn = "{$type}_{$insertID}";
+                    $responseMessage =
+                        "Date: *$date*\n" .
+                        "Type: *$type*\n";
 
-                $dr_chatData = DB::table('party')->where('srn', $req->dr_party)->first();
-                $cr_chatData = DB::table('party')->where('srn', $req->cr_party)->first();
-                $dr_chatId = $dr_chatData->chat_id;
-                $cr_chatId = $cr_chatData->chat_id;
-                $dr_accNo = $dr_chatData->ac_number;
-                $cr_accNo = $cr_chatData->ac_number;
-
-                $responseMessage .=
-                    "Debit Party: *$dr_accNo*\n" .
-                    "Credit Party: *$cr_accNo*\n" .
-                    "Amount: *$req->tras_amount*\n" .
-                    "Description: *$req->description*\n";
-                // "Note: *$req->note*";
-                $dr_chatId = DB::table('party')->where('srn', $req->dr_party)->value('chat_id');
-                $cr_chatId = DB::table('party')->where('srn', $req->cr_party)->value('chat_id');
-                $drwp_chatId = DB::table('party')->where('srn', $req->dr_party)->value('whatsapp_chat_id');
-                $crwp_chatId = DB::table('party')->where('srn', $req->cr_party)->value('whatsapp_chat_id');
-
-                if (env('TELEGRAM_ENABLED') == 1) {
-                    if ($excludeAttachment == 1) {
-                        $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
-                        $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
-                    } else {
-                        $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
-                        $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
-                    }
-                }
-
-                if (env('WHATSAPP_ENABLED') == 1) {
-                    $drInstanceId = $this->getDynamicInstanceId($drwp_chatId);
-                    $crInstanceId = $this->getDynamicInstanceId($crwp_chatId);
-
-                    $this->whatsappService->sendMessage(
-                        $drwp_chatId,
-                        "Debit Notification:\n" . $responseMessage,
-                        false,
-                        $drwp_chatId,
-                        null,
-                        $drInstanceId
-                    );
-                    if (!$excludeAttachment && $req->hasFile('attachment')) {
-                        $this->whatsappService->sendFile($drwp_chatId, $fileUrl, $customFileName, 'Attachment', $drInstanceId);
+                    if (!empty($srn)) {
+                        $responseMessage .= "Srn: *$srn*\n";
                     }
 
-                    $this->whatsappService->sendMessage(
-                        $crwp_chatId,
-                        "Credit Notification:\n" . $responseMessage,
-                        false,
-                        $crwp_chatId,
-                        null,
-                        $crInstanceId,
-                    );
-                    if (!$excludeAttachment && $req->hasFile('attachment')) {
-                        $this->whatsappService->sendFile($crwp_chatId, $fileUrl, $customFileName, 'Attachment', $crInstanceId);
+                    $dr_chatData = DB::table('party')->where('srn', $req->dr_party)->first();
+                    $cr_chatData = DB::table('party')->where('srn', $req->cr_party)->first();
+                    $dr_chatId = $dr_chatData->chat_id;
+                    $cr_chatId = $cr_chatData->chat_id;
+                    $dr_accNo = $dr_chatData->ac_number;
+                    $cr_accNo = $cr_chatData->ac_number;
+
+                    $responseMessage .=
+                        "Debit Party: *$dr_accNo*\n" .
+                        "Credit Party: *$cr_accNo*\n" .
+                        "Amount: *$req->tras_amount*\n" .
+                        "Description: *$req->description*\n";
+                    "Note: *$req->note*";
+                    $dr_chatId = DB::table('party')->where('srn', $req->dr_party)->value('chat_id');
+                    $cr_chatId = DB::table('party')->where('srn', $req->cr_party)->value('chat_id');
+                    $drwp_chatId = DB::table('party')->where('srn', $req->dr_party)->value('whatsapp_chat_id');
+                    $crwp_chatId = DB::table('party')->where('srn', $req->cr_party)->value('whatsapp_chat_id');
+
+                    if (env('TELEGRAM_ENABLED') == 1) {
+                        if ($excludeAttachment == 1) {
+                            $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                            $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                        } else {
+                            $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
+                            $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
+                        }
+                    }
+
+                    if (env('WHATSAPP_ENABLED') == 1) {
+                        $drInstanceId = $this->getDynamicInstanceId($drwp_chatId);
+                        $crInstanceId = $this->getDynamicInstanceId($crwp_chatId);
+
+                        $this->whatsappService->sendMessage(
+                            $drwp_chatId,
+                            "Debit Notification:\n" . $responseMessage,
+                            false,
+                            $drwp_chatId,
+                            null,
+                            $drInstanceId
+                        );
+                        if (!$excludeAttachment && $req->hasFile('attachment')) {
+                            $this->whatsappService->sendFile($drwp_chatId, $fileUrl, $customFileName, 'Attachment', $drInstanceId);
+                        }
+
+                        $this->whatsappService->sendMessage(
+                            $crwp_chatId,
+                            "Credit Notification:\n" . $responseMessage,
+                            false,
+                            $crwp_chatId,
+                            null,
+                            $crInstanceId,
+                        );
+                        if (!$excludeAttachment && $req->hasFile('attachment')) {
+                            $this->whatsappService->sendFile($crwp_chatId, $fileUrl, $customFileName, 'Attachment', $crInstanceId);
+                        }
                     }
                 }
             } else {
@@ -880,7 +1198,8 @@ class MasterController extends Controller
 
     private function getDynamicInstanceId($chatId)
     {
-        $defaultInstance = env('WHATSAPP_INSTANCE_ID');
+        // $defaultInstance = env('WHATSAPP_INSTANCE_ID');
+        $defaultInstance =  config("services.whatsapp.api_instance_1.instance_id_1");
 
         $webhookRow = DB::table('webhook_data')
             ->where('chat_id', $chatId)
@@ -890,7 +1209,8 @@ class MasterController extends Controller
 
         if ($webhookRow && preg_match('/(\d+)/', $webhookRow->source_account, $match)) {
             $suffix = $match[1]; // e.g. 2
-            $dynamicInstance = env("WHATSAPP_INSTANCE_ID_{$suffix}");
+            // $dynamicInstance = env("WHATSAPP_INSTANCE_ID_{$suffix}");
+            $dynamicInstance = config("services.whatsapp.api_instance_{$suffix}.instance_id_{$suffix}");
             if (!empty($dynamicInstance)) {
                 return $dynamicInstance;
             }
@@ -1048,36 +1368,186 @@ class MasterController extends Controller
         return response()->json($response);
     }
 
+    // public function report_list(Request $request)
+    // {
+    //     $type = $request->type;
+    //     $stringtable = "transaction_$type as t";
+    //     if ($request->ajax()) {
+    //         $data = DB::table($stringtable);
+    //         $data->join('users as u', 'u.id', '=', 't.user_id');
+    //         $data->join('party as pd', 'pd.srn', '=', 't.dr_party');
+    //         $data->join('party as pc', 'pc.srn', '=', 't.cr_party');
+    //         $data->select('t.srn', 'pd.party_name as dr_party', 'pc.party_name as cr_party', 'u.user_name', 't.amount', 't.note', 't.dr_party_balance', 't.cr_party_balance', 'u.id');
+    //         if ($request->dr_party) {
+    //             $data->where('t.dr_party', $request->dr_party);
+    //         }
+    //         if ($request->cr_party) {
+    //             $data->where('t.cr_party', $request->cr_party);
+    //         }
+    //         if ($request->dr_party && $request->cr_party) {
+    //             $data->where('t.dr_party', $request->dr_party);
+    //             $data->orWhere('t.cr_party', $request->cr_party);
+    //         }
+    //         if ($request->user) {
+    //             $data->where('t.user_id', $request->user);
+    //         }
+    //         $data->get();
+    //         return Datatables::of($data)
+    //             ->addIndexColumn()
+    //             ->make(true);
+    //     }
+    //     $data['title'] = "report_list";
+    //     return view('Admin.Master.report_list', $data);
+    // }
+
     public function report_list(Request $request)
     {
         $type = $request->type;
-        $stringtable = "transaction_$type as t";
-        if ($request->ajax()) {
-            $data = DB::table($stringtable);
-            $data->join('users as u', 'u.id', '=', 't.user_id');
-            $data->join('party as pd', 'pd.srn', '=', 't.dr_party');
-            $data->join('party as pc', 'pc.srn', '=', 't.cr_party');
-            $data->select('t.srn', 'pd.party_name as dr_party', 'pc.party_name as cr_party', 'u.user_name', 't.amount', 't.note', 't.dr_party_balance', 't.cr_party_balance', 'u.id');
-            if ($request->dr_party) {
-                $data->where('t.dr_party', $request->dr_party);
-            }
-            if ($request->cr_party) {
-                $data->where('t.cr_party', $request->cr_party);
-            }
-            if ($request->dr_party && $request->cr_party) {
-                $data->where('t.dr_party', $request->dr_party);
-                $data->orWhere('t.cr_party', $request->cr_party);
-            }
-            if ($request->user) {
-                $data->where('t.user_id', $request->user);
-            }
-            $data->get();
-            return Datatables::of($data)
-                ->addIndexColumn()
-                ->make(true);
+        $transactionTable = "transaction_{$type}";
+        $pendingTable = "pending_transactions";
+
+        if (!$request->ajax()) {
+            return view('Admin.Master.report_list', ['title' => 'report_list']);
         }
-        $data['title'] = "report_list";
-        return view('Admin.Master.report_list', $data);
+
+        $statusFlag = strtolower($request->status_flag ?? '');
+        $final = collect();
+
+        // ---------- Helper query builder for confirmed ----------
+        $confirmedQuery = DB::table("{$transactionTable} as t")
+            ->join('users as u', 'u.id', '=', 't.user_id')
+            ->join('party as pd', 'pd.srn', '=', 't.dr_party')
+            ->join('party as pc', 'pc.srn', '=', 't.cr_party')
+            ->select(
+                't.srn',
+                'pd.party_name as dr_party',
+                'pc.party_name as cr_party',
+                'u.user_name',
+                't.amount',
+                't.note',
+                't.dr_party_balance',
+                't.cr_party_balance',
+                DB::raw("'confirmed' as status_flag")
+            );
+
+        if ($request->dr_party) $confirmedQuery->where('t.dr_party', $request->dr_party);
+        if ($request->cr_party) $confirmedQuery->where('t.cr_party', $request->cr_party);
+        if ($request->user) $confirmedQuery->where('t.user_id', $request->user);
+
+        // ---------- Helper query builder for pending ----------
+        $pendingQuery = DB::table("{$pendingTable} as p")
+            ->join('users as u', 'u.id', '=', 'p.user_id')
+            ->join('party as pd', 'pd.srn', '=', 'p.dr_party')
+            ->join('party as pc', 'pc.srn', '=', 'p.cr_party')
+            ->select(
+                'p.id as srn',
+                'p.dr_party as dr_party_id',
+                'p.cr_party as cr_party_id',
+                'pd.party_name as dr_party',
+                'pc.party_name as cr_party',
+                'u.user_name',
+                'p.tr_amount as amount',
+                'p.note',
+                DB::raw('0 as dr_party_balance'),
+                DB::raw('0 as cr_party_balance'),
+                DB::raw("'pending' as status_flag")
+            )
+            ->where('p.status', 'pending');
+
+        if ($request->dr_party) $pendingQuery->where('p.dr_party', $request->dr_party);
+        if ($request->cr_party) $pendingQuery->where('p.cr_party', $request->cr_party);
+        if ($request->user) $pendingQuery->where('p.user_id', $request->user);
+        if ($request->type) $pendingQuery->where('p.currency', strtoupper($request->type));
+
+        // ---------- Fetch based on status ----------
+        $confirmedData = collect();
+        $pendingData = collect();
+
+        if (in_array($statusFlag, ['confirmed', 'success', ''])) {
+            $confirmedData = $confirmedQuery->orderByDesc('t.srn')->get();
+        }
+
+        if (in_array($statusFlag, ['pending', ''])) {
+            $pendingData = $pendingQuery->orderByDesc('p.id')->get();
+
+            // Calculate balances for pending rows
+            foreach ($pendingData as $row) {
+                $lastDr = DB::table($transactionTable)
+                    ->where(function ($q) use ($row) {
+                        $q->where('dr_party', $row->dr_party_id)
+                            ->orWhere('cr_party', $row->dr_party_id);
+                    })
+                    ->orderByDesc('srn')
+                    ->first();
+
+                $lastCr = DB::table($transactionTable)
+                    ->where(function ($q) use ($row) {
+                        $q->where('dr_party', $row->cr_party_id)
+                            ->orWhere('cr_party', $row->cr_party_id);
+                    })
+                    ->orderByDesc('srn')
+                    ->first();
+
+                $lastDrBal = $lastDr ? (
+                    $lastDr->dr_party == $row->dr_party_id
+                    ? $lastDr->dr_party_balance
+                    : $lastDr->cr_party_balance
+                ) : 0;
+
+                $lastCrBal = $lastCr ? (
+                    $lastCr->cr_party == $row->cr_party_id
+                    ? $lastCr->cr_party_balance
+                    : $lastCr->dr_party_balance
+                ) : 0;
+
+                $row->dr_party_balance = $lastDrBal - $row->amount;
+                $row->cr_party_balance = $lastCrBal + $row->amount;
+            }
+        }
+
+        // ---------- Merge pending + confirmed intelligently ----------
+        if ($statusFlag === 'pending') {
+            $final = $pendingData;
+        } elseif (in_array($statusFlag, ['confirmed', 'success'])) {
+            $final = $confirmedData;
+        } else {
+            $final = collect();
+
+            $pendingMap = [];
+            foreach ($pendingData as $p) {
+                $base = DB::table($transactionTable)
+                    ->where(function ($q) use ($p) {
+                        $q->where('dr_party', $p->dr_party_id)
+                            ->orWhere('cr_party', $p->cr_party_id);
+                    })
+                    ->orderByDesc('srn')
+                    ->first();
+                $pendingMap[$base->srn ?? 'no_base'][] = $p;
+            }
+
+            foreach ($confirmedData as $record) {
+                if (!empty($pendingMap[$record->srn])) {
+                    foreach ($pendingMap[$record->srn] as $p) {
+                        $final->push($p);
+                    }
+                }
+                $final->push($record);
+            }
+
+            // Pending without base
+            // if (!empty($pendingMap['no_base'])) {
+            //     foreach ($pendingMap['no_base'] as $p) $final->push($p);
+            // }
+            // Pending without base → show these on top
+            if (!empty($pendingMap['no_base'])) {
+                $noBasePending = collect($pendingMap['no_base']);
+                $final = $noBasePending->merge($final);
+            }
+        }
+
+        return Datatables::of($final)
+            ->addIndexColumn()
+            ->make(true);
     }
 
     public function all_statement_list(Request $req)
@@ -1540,7 +2010,8 @@ Party: {$receipt['party']}  Amount = {$receipt['amount']}
 Notes: {$receipt['note']}
 User: {$receipt['user']} *";
 
-                    if (env('TELEGRAM_ENABLED') == 1) {
+                    // if (env('TELEGRAM_ENABLED') == 1) {
+                    if (config('services.messaging.telegram.enabled')) {
                         $this->sendMessageToTelegram($chatId, $message);
                     }
                     $msg = array("st" => "success", "msg" => $receipt);
@@ -2653,7 +3124,8 @@ User: {$receipt['user']} *";
 
     public function handleWebhook(Request $request, $bot_id)
     {
-        if (!filter_var(env('TELEGRAM_ENABLED', false), FILTER_VALIDATE_BOOLEAN)) {
+        // if (!filter_var(env('TELEGRAM_ENABLED', false), FILTER_VALIDATE_BOOLEAN)) {
+        if (!filter_var(config('services.messaging.telegram.enabled'), FILTER_VALIDATE_BOOLEAN)) {
             \Log::info("Telegram is disabled");
             return response()->json(['status' => 'telegram is disabled'], 200);
         }
@@ -2669,8 +3141,9 @@ User: {$receipt['user']} *";
             'body' => $request->all(),
         ];
 
-        $expectedToken = env('TELEGRAM_SECRET_TOKEN');
         $receivedToken = $request->header('X-Telegram-Bot-Api-Secret-Token');
+        // $expectedToken = env('TELEGRAM_SECRET_TOKEN');
+        $expectedToken = config('services.messaging.telegram.token');
 
         if ($receivedToken !== $expectedToken) {
             return response()->json(['error' => 'Unauthorized'], 200);
@@ -2701,6 +3174,7 @@ User: {$receipt['user']} *";
         $isFirstBotToRespond = Cache::add($duplicateKey, true, 5); // 5 seconds window
 
         try {
+            \Log::info('reached');
             $this->dispatchAsync(fn() => $this->storeWebhookData($data, 'telegram', $bot_id), 'storeWebhookData');
 
             // Only one bot replies
@@ -2977,13 +3451,19 @@ User: {$receipt['user']} *";
 
     private function dispatchAsync(callable $callback, string $taskName)
     {
-        dispatch(function () use ($callback, $taskName) {
-            try {
-                $callback();
-            } catch (\Throwable $e) {
-                \Log::error("Error in {$taskName}:", ['message' => $e->getMessage()]);
-            }
-        });
+        // dispatch(function () use ($callback, $taskName) {
+        //     try {
+        //         $callback();
+        //     } catch (\Throwable $e) {
+        //         \Log::error("Error in {$taskName}:", ['message' => $e->getMessage()]);
+        //     }
+        // });
+
+        try {
+            $callback();
+        } catch (\Throwable $e) {
+            \Log::error("Error in {$taskName}:", ['message' => $e->getMessage()]);
+        }
     }
 
     public function getAcTxnData($currency, $partyAccNo, $chatId, $fromId, $missingParts = [], $source = 'telegram', $from = null, $error = null, $g_id = null, $messageId = null, $instanceId = null, $bot_id = null)
@@ -3228,19 +3708,35 @@ User: {$receipt['user']} *";
             // ]);
 
             if ($drid && $crid && $tras_amount > 0 && $note) {
-                $transactionData = [
-                    'timest' => $date,
-                    'user_id' => $userId,
-                    'dr_party' => $drid,
-                    'cr_party' => $crid,
-                    'amount' => $tras_amount,
-                    'note' => $note,
-                    'dr_party_balance' => $drRemain,
-                    'cr_party_balance' => $crRemain,
-                    'info' => ($data['trans_type'] ?? '') === 'commission' ? 5 : 0,
-                ];
+                // $transactionData = [
+                //     'timest' => $date,
+                //     'user_id' => $userId,
+                //     'dr_party' => $drid,
+                //     'cr_party' => $crid,
+                //     'amount' => $tras_amount,
+                //     'note' => $note,
+                //     'dr_party_balance' => $drRemain,
+                //     'cr_party_balance' => $crRemain,
+                //     'info' => ($data['trans_type'] ?? '') === 'commission' ? 5 : 0,
+                // ];
 
-                $insertID = DB::table($stringtable)->insertGetId($transactionData);
+                $pendingTransaction = PendingTransaction::create([
+                    'user_id'       => $userId,
+                    'dr_party'      => $drid,
+                    'cr_party'      => $crid,
+                    'currency' => strtoupper($type),
+                    'tr_amount'     => $tras_amount,
+                    'status'        => 'pending',
+                    'note'          => $note ?? '',
+                    'long_note'     => $longNotes ?? '',
+                    'attachment'    => $storedFileName ?? null,
+                    'timest'        => $date,
+                    // 'include_attachment' => $includeAttachment,
+                ]);
+                $insertID =  $pendingTransaction->id;
+
+
+                // $insertID = DB::table($stringtable)->insertGetId($transactionData);
                 //\Log::info('transactionData:', $transactionData);
                 //\Log::info('insertID: ' . $insertID);
 
@@ -3251,11 +3747,10 @@ User: {$receipt['user']} *";
                 $responseMessage .= "Debit Party: *$dr_party*\nCredit Party: *$cr_party*\nAmount: *$tras_amount*\nNote: *$note*";
 
                 $this->sendMessageToTelegram($chatId, $responseMessage, null, $bot_id);
-                $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, $bot_id);
-                $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, $bot_id);
-                $this->whatsappService->sendMessage($dr_wpchatId, "Debit Notification:\n" . $responseMessage, false, $dr_wpchatId);
-                $this->whatsappService->sendMessage($cr_wpchatId, "Credit Notification:\n" . $responseMessage, false, $cr_wpchatId);
-
+                // $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, $bot_id);
+                // $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, $bot_id);
+                // $this->whatsappService->sendMessage($dr_wpchatId, "Debit Notification:\n" . $responseMessage, false, $dr_wpchatId);
+                // $this->whatsappService->sendMessage($cr_wpchatId, "Credit Notification:\n" . $responseMessage, false, $cr_wpchatId);
                 return ['status' => 'success'];
             }
         } catch (\Exception $e) {
@@ -3447,27 +3942,44 @@ User: {$receipt['user']} *";
             );
 
             $token = Str::random(60);
-            DB::table('password_resets')->where('email', $partyEmail)->delete();
+            DB::table('portal_password_resets')->where('email', $partyEmail)->delete();
 
-            DB::table('password_resets')->insert([
+            DB::table('portal_password_resets')->insert([
                 'email'      => $partyEmail,
                 'token'      => $token,
                 'created_at' => now(),
             ]);
 
+            // Config::set('mail.mailers.smtp', [
+            //     'transport'  => 'smtp',
+            //     'host'       => env('SMTP_ACC_1_MAIL_HOST'),
+            //     'port'       => env('SMTP_ACC_1_MAIL_PORT'),
+            //     'encryption' => env('SMTP_ACC_1_MAIL_ENCRYPTION', 'tls'),
+            //     'username'   => env('SMTP_ACC_1_MAIL_USERNAME'),
+            //     'password'   => env('SMTP_ACC_1_MAIL_PASSWORD'),
+            //     'timeout'    => null,
+            //     'auth_mode'  => null,
+            // ]);
+
+            // Config::set('mail.from.address', env('SMTP_ACC_1_MAIL_FROM_ADDRESS'));
+            // Config::set('mail.from.name', env('SMTP_ACC_1_MAIL_FROM_NAME', 'Your App'));
+            // Config::set('mail.default', 'smtp');
+
+            $smtp = config('services.book_mail');
+
             Config::set('mail.mailers.smtp', [
                 'transport'  => 'smtp',
-                'host'       => env('SMTP_ACC_1_MAIL_HOST'),
-                'port'       => env('SMTP_ACC_1_MAIL_PORT'),
-                'encryption' => env('SMTP_ACC_1_MAIL_ENCRYPTION', 'tls'),
-                'username'   => env('SMTP_ACC_1_MAIL_USERNAME'),
-                'password'   => env('SMTP_ACC_1_MAIL_PASSWORD'),
+                'host'       => $smtp['host'],
+                'port'       => $smtp['port'],
+                'encryption' => $smtp['encryption'] ?? 'tls',
+                'username'   => $smtp['username'],
+                'password'   => $smtp['password'],
                 'timeout'    => null,
                 'auth_mode'  => null,
             ]);
 
-            Config::set('mail.from.address', env('SMTP_ACC_1_MAIL_FROM_ADDRESS'));
-            Config::set('mail.from.name', env('SMTP_ACC_1_MAIL_FROM_NAME', 'Your App'));
+            Config::set('mail.from.address', $smtp['from']['address']);
+            Config::set('mail.from.name', $smtp['from']['name']);
             Config::set('mail.default', 'smtp');
 
             Mail::to($partyEmail)->send(new EmailAddedConfirmation($partyEmail, $token));
@@ -3551,7 +4063,9 @@ User: {$receipt['user']} *";
 
             $normalizedWpNo = ltrim($partyWpNo, '+') . '@c.us';
             if (!empty($partyWpNo)) {
-                $instanceId = $this->getDynamicInstanceId($partyWpNo) ?: env('WHATSAPP_INSTANCE_ID');
+                // $instanceId = $this->getDynamicInstanceId($partyWpNo) ?: env('WHATSAPP_INSTANCE_ID');
+                $instanceId = $this->getDynamicInstanceId($partyWpNo) ?: config("services.whatsapp.api_instance_1.instance_id_1");
+
                 $wpMessage = "Your WhatsApp number {$partyWpNo} has been successfully linked with our system";
                 $this->whatsappService->sendMessage(
                     $normalizedWpNo,
@@ -3587,7 +4101,8 @@ User: {$receipt['user']} *";
     {
         try {
             static $seenMessages = [];
-            //\Log::info('wp webhook data');
+            \Log::info('sourceType');
+            \Log::info($sourceType);
             if (is_string($data)) {
                 $data = json_decode($data, true);
             }
@@ -3620,7 +4135,9 @@ User: {$receipt['user']} *";
                 $from = $messageData['_data']['from'] ?? null;
 
                 $uniqueMessageId = $messageData['_data']['id']['id'] ?? null;
-                $instanceId = $data['instanceId'] ?? env('WHATSAPP_INSTANCE_ID', '52043');
+                // $instanceId = $data['instanceId'] ?? env('WHATSAPP_INSTANCE_ID', '52043');
+                $instanceId = $data['instanceId'] ?? config("services.whatsapp.api_instance_1.instance_id_1");
+
                 $apiToken = $this->resolveApiToken($instanceId);
                 $sourceAccount = $this->resolveAccountLabel($instanceId);
 
@@ -3752,13 +4269,25 @@ User: {$receipt['user']} *";
                 $type = in_array($chatType, ['group', 'supergroup', 'channel']) ? 'group' : 'personal';
                 $data['type'] = $type;
                 $rawData = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+                \Log::info($bot_id);
+                \Log::info('bot_id');
+                // if ($bot_id === 'bot_1') {
+                //     $botToken = env('TELEGRAM_BOT_TOKEN');
+                //     $botIdSuffix = '1';
+                // } elseif (preg_match('/^bot_(\d+)$/', $bot_id, $matches)) {
+                //     $botIdSuffix = $matches[1];
+                //     $botToken = env('TELEGRAM_BOT_TOKEN_' . $botIdSuffix);
+                // } else {
+                //     $botToken = null;
+                //     $botIdSuffix = null;
+                // }
 
                 if ($bot_id === 'bot_1') {
-                    $botToken = env('TELEGRAM_BOT_TOKEN');
+                    $botToken = config('services.telegram.bots.bot_1.token');
                     $botIdSuffix = '1';
                 } elseif (preg_match('/^bot_(\d+)$/', $bot_id, $matches)) {
                     $botIdSuffix = $matches[1];
-                    $botToken = env('TELEGRAM_BOT_TOKEN_' . $botIdSuffix);
+                    $botToken = config("services.telegram.bots.bot_{$botIdSuffix}.token");
                 } else {
                     $botToken = null;
                     $botIdSuffix = null;
@@ -3915,18 +4444,37 @@ User: {$receipt['user']} *";
         }
     }
 
+    // private function resolveAccountLabel(string $instanceId): string
+    // {
+    //     $envKeys = array_keys($_ENV + $_SERVER);
+
+    //     foreach ($envKeys as $key) {
+    //         if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
+    //             $configuredInstanceId = env($key);
+
+    //             if ($configuredInstanceId === $instanceId) {
+    //                 $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
+    //                 $labelKey = 'WHATSAPP_ACCOUNT_LABEL' . $suffix;
+    //                 return env($labelKey, 'unknown_account');
+    //             }
+    //         }
+    //     }
+
+    //     return 'unknown_account';
+    // }
+
+
+
     private function resolveAccountLabel(string $instanceId): string
     {
-        $envKeys = array_keys($_ENV + $_SERVER);
+        $whatsappConfigs = config('services.whatsapp');
 
-        foreach ($envKeys as $key) {
-            if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
-                $configuredInstanceId = env($key);
-
-                if ($configuredInstanceId === $instanceId) {
-                    $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
-                    $labelKey = 'WHATSAPP_ACCOUNT_LABEL' . $suffix;
-                    return env($labelKey, 'unknown_account');
+        foreach ($whatsappConfigs as $configSet) {
+            foreach ($configSet as $key => $value) {
+                if (Str::startsWith($key, 'instance_id_') && $value === $instanceId) {
+                    $suffix = Str::after($key, 'instance_id_');
+                    $labelKey = 'label_' . $suffix;
+                    return $configSet[$labelKey] ?? 'unknown_account';
                 }
             }
         }
@@ -3934,23 +4482,44 @@ User: {$receipt['user']} *";
         return 'unknown_account';
     }
 
+    // public function resolveApiToken(string $instanceId): string
+    // {
+    //     $envKeys = array_keys($_ENV + $_SERVER);
+
+    //     foreach ($envKeys as $key) {
+    //         if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
+    //             $configuredInstanceId = env($key);
+    //             if ($configuredInstanceId === $instanceId) {
+    //                 $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
+    //                 $tokenKey = 'WHATSAPP_API_KEY' . $suffix;
+    //                 return env($tokenKey, env('WHATSAPP_API_KEY'));
+    //             }
+    //         }
+    //     }
+
+    //     return env('WHATSAPP_API_KEY');
+    // }
+
     public function resolveApiToken(string $instanceId): string
     {
-        $envKeys = array_keys($_ENV + $_SERVER);
+        $whatsappConfigs = config('services.whatsapp');
 
-        foreach ($envKeys as $key) {
-            if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
-                $configuredInstanceId = env($key);
-                if ($configuredInstanceId === $instanceId) {
-                    $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
-                    $tokenKey = 'WHATSAPP_API_KEY' . $suffix;
-                    return env($tokenKey, env('WHATSAPP_API_KEY'));
+        foreach ($whatsappConfigs as $configSet) {
+
+            foreach ($configSet as $key => $value) {
+                if (Str::startsWith($key, 'instance_id_') && $value === $instanceId) {
+                    $suffix = Str::after($key, 'instance_id_');
+                    $apiKeyKey = 'api_key_' . $suffix;
+
+                    return $configSet[$apiKeyKey]
+                        ?? config('services.whatsapp.api_instance_1.api_key_1');
                 }
             }
         }
 
-        return env('WHATSAPP_API_KEY');
+        return config('services.whatsapp.api_instance_1.api_key_1');
     }
+
 
     private function getFileExtensionFromMimeType($mimeType)
     {
@@ -3985,7 +4554,9 @@ User: {$receipt['user']} *";
 
     private function getTelegramFilePath($fileId)
     {
-        $botToken = env('TELEGRAM_BOT_TOKEN');
+        // $botToken = env('TELEGRAM_BOT_TOKEN');
+        $botToken = config('services.telegram.bots.bot_1.token');
+
         $url = "https://api.telegram.org/bot$botToken/getFile?file_id=$fileId";
 
         $response = Http::get($url)->json();
@@ -3997,7 +4568,9 @@ User: {$receipt['user']} *";
 
     private function downloadAndStoreTelegramFile($filePath, $type = 'images', $originalFileName = null)
     {
-        $botToken = env('TELEGRAM_BOT_TOKEN');
+        // $botToken = env('TELEGRAM_BOT_TOKEN');
+        $botToken = config('services.telegram.bots.bot_1.token');
+
         $fileUrl = "https://api.telegram.org/file/bot$botToken/$filePath";
 
         $fileContents = file_get_contents($fileUrl);
@@ -4491,6 +5064,8 @@ User: {$receipt['user']} *";
         });
     }
 
+
+
     //in future if need 2nd function for send msgs with diff params
     public function sendMessageToParty($ac_number, $message)
     {
@@ -4779,9 +5354,14 @@ User: {$receipt['user']} *";
     {
 
         try {
+            // $tokenMap = [
+            //     env('WHATSAPP_INSTANCE_ID') => env('WHATSAPP_API_KEY'),
+            //     env('WHATSAPP_INSTANCE_ID_2') => env('WHATSAPP_API_KEY_2'),
+            // ];
+
             $tokenMap = [
-                env('WHATSAPP_INSTANCE_ID') => env('WHATSAPP_API_KEY'),
-                env('WHATSAPP_INSTANCE_ID_2') => env('WHATSAPP_API_KEY_2'),
+                config('services.whatsapp.api_instance_1.instance_id_1') => config('services.whatsapp.api_instance_1.api_key_1'),
+                config('services.whatsapp.api_instance_2.instance_id_2') => config('services.whatsapp.api_instance_2.api_key_2'),
             ];
 
             $token = $tokenMap[$instanceId] ?? null;
@@ -4805,7 +5385,8 @@ User: {$receipt['user']} *";
 
     public function handleWhatsappWebhook(Request $request)
     {
-        if (!filter_var(env('WHATSAPP_ENABLED', false), FILTER_VALIDATE_BOOLEAN)) {
+        // if (!filter_var(env('WHATSAPP_ENABLED', false), FILTER_VALIDATE_BOOLEAN)) {
+        if (!filter_var(config('services.messaging.whatsapp.enabled'), FILTER_VALIDATE_BOOLEAN)) {
             \Log::info('whatsapp is disabled');
             return response()->json(['status' => 'whatsapp is disabled'], 200);
         }
@@ -4881,7 +5462,9 @@ User: {$receipt['user']} *";
                 //\Log::info('messageData');
                 //\Log::info($messageData);
                 $serializedId = $messageData['_data']['id']['_serialized'] ?? null;
-                $instanceId = $data['instanceId'] ?? env('WHATSAPP_INSTANCE_ID');
+                // $instanceId = $data['instanceId'] ?? env('WHATSAPP_INSTANCE_ID');
+                $instanceId = $data['instanceId'] ?? config('services.whatsapp.api_instance_1.instance_id_1');
+
                 $groupId1 = $g_id;
                 $chatKey = $g_id ?: $from;
 
@@ -5349,24 +5932,41 @@ User: {$receipt['user']} *";
             if ($update) {
                 try {
                     $token = Str::random(60);
-                    DB::table('password_resets')->updateOrInsert(
+                    DB::table('portal_password_resets')->updateOrInsert(
                         ['email' => $data['email']],
                         ['token' => $token, 'created_at' => now()]
                     );
 
+                    // Config::set('mail.mailers.smtp', [
+                    //     'transport'  => 'smtp',
+                    //     'host'       => env('SMTP_ACC_1_MAIL_HOST'),
+                    //     'port'       => env('SMTP_ACC_1_MAIL_PORT'),
+                    //     'encryption' => env('SMTP_ACC_1_MAIL_ENCRYPTION', 'tls'),
+                    //     'username'   => env('SMTP_ACC_1_MAIL_USERNAME'),
+                    //     'password'   => env('SMTP_ACC_1_MAIL_PASSWORD'),
+                    //     'timeout'    => null,
+                    //     'auth_mode'  => null,
+                    // ]);
+
+                    // Config::set('mail.from.address', env('SMTP_ACC_1_MAIL_FROM_ADDRESS'));
+                    // Config::set('mail.from.name', env('SMTP_ACC_1_MAIL_FROM_NAME', 'Your App'));
+                    // Config::set('mail.default', 'smtp');
+
+                    $smtp = config('services.book_mail');
+
                     Config::set('mail.mailers.smtp', [
                         'transport'  => 'smtp',
-                        'host'       => env('SMTP_ACC_1_MAIL_HOST'),
-                        'port'       => env('SMTP_ACC_1_MAIL_PORT'),
-                        'encryption' => env('SMTP_ACC_1_MAIL_ENCRYPTION', 'tls'),
-                        'username'   => env('SMTP_ACC_1_MAIL_USERNAME'),
-                        'password'   => env('SMTP_ACC_1_MAIL_PASSWORD'),
+                        'host'       => $smtp['host'],
+                        'port'       => $smtp['port'],
+                        'encryption' => $smtp['encryption'] ?? 'tls',
+                        'username'   => $smtp['username'],
+                        'password'   => $smtp['password'],
                         'timeout'    => null,
                         'auth_mode'  => null,
                     ]);
 
-                    Config::set('mail.from.address', env('SMTP_ACC_1_MAIL_FROM_ADDRESS'));
-                    Config::set('mail.from.name', env('SMTP_ACC_1_MAIL_FROM_NAME', 'Your App'));
+                    Config::set('mail.from.address', $smtp['from']['address']);
+                    Config::set('mail.from.name', $smtp['from']['name']);
                     Config::set('mail.default', 'smtp');
 
                     Mail::to($data['email'])->send(new EmailAddedConfirmation($data['email'], $token));
@@ -5594,7 +6194,22 @@ User: {$receipt['user']} *";
                     'info' => ($data['trans_type'] ?? '') === 'commission' ? 5 : 0,
                 ];
 
-                $insertID = DB::table($stringtable)->insertGetId($transactionData);
+                $pendingTransaction = PendingTransaction::create([
+                    'user_id'       => $userId,
+                    'dr_party'      => $drid,
+                    'cr_party'      => $crid,
+                    'currency' => strtoupper($type),
+                    'tr_amount'     => $tras_amount,
+                    'status'        => 'pending',
+                    'note'          => $note ?? '',
+                    'long_note'     => $longNotes ?? '',
+                    'attachment'    => $storedFileName ?? null,
+                    'timest'        => $date,
+                    // 'include_attachment' => $includeAttachment,
+                ]);
+                $insertID =  $pendingTransaction->id;
+
+                // $insertID = DB::table($stringtable)->insertGetId($transactionData);
 
                 $srn = $insertID ? "{$type}_{$insertID}" : '';
 
@@ -5603,10 +6218,10 @@ User: {$receipt['user']} *";
                 $responseMessage .= "Debit Party: *$dr_party*\nCredit Party: *$cr_party*\nAmount: *$tras_amount*\nNote: *$note*";
 
                 $this->whatsappService->sendMessage($to, $responseMessage, false, $to, null, $instanceId);
-                $this->whatsappService->sendMessage($dr_chatId, "Debit Notification:\n" . $responseMessage, false, $dr_chatId, null, $instanceId);
-                $this->whatsappService->sendMessage($cr_chatId, "Credit Notification:\n" . $responseMessage, false, $cr_chatId, null, $instanceId);
-                $this->sendMessageToTelegram($dr_telegramId, "Debit Notification:\n" . $responseMessage);
-                $this->sendMessageToTelegram($cr_telegramId, "Credit Notification:\n" . $responseMessage);
+                // $this->whatsappService->sendMessage($dr_chatId, "Debit Notification:\n" . $responseMessage, false, $dr_chatId, null, $instanceId);
+                // $this->whatsappService->sendMessage($cr_chatId, "Credit Notification:\n" . $responseMessage, false, $cr_chatId, null, $instanceId);
+                // $this->sendMessageToTelegram($dr_telegramId, "Debit Notification:\n" . $responseMessage);
+                // $this->sendMessageToTelegram($cr_telegramId, "Credit Notification:\n" . $responseMessage);
                 if (!empty($messageId)) {
                     $this->whatsappService->deleteWhatsappMessage($messageId);
                 }
@@ -6334,22 +6949,42 @@ User: {$receipt['user']} *";
             ->download("{$safeName}.pdf");
     }
 
+    // public function getAllWhatsAppAccounts(): array
+    // {
+    //     $envKeys = array_keys($_ENV + $_SERVER);
+    //     $accounts = [];
+
+    //     foreach ($envKeys as $key) {
+    //         if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
+    //             $instanceId = env($key);
+    //             $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
+    //             $label = env('WHATSAPP_ACCOUNT_LABEL' . $suffix, 'unknown_account');
+    //             $accounts[$instanceId] = $label;
+    //         }
+    //     }
+
+    //     return $accounts;
+    // }
+
     public function getAllWhatsAppAccounts(): array
     {
-        $envKeys = array_keys($_ENV + $_SERVER);
+        $whatsappConfigs = config('services.whatsapp');
         $accounts = [];
 
-        foreach ($envKeys as $key) {
-            if (Str::startsWith($key, 'WHATSAPP_INSTANCE_ID')) {
-                $instanceId = env($key);
-                $suffix = Str::after($key, 'WHATSAPP_INSTANCE_ID');
-                $label = env('WHATSAPP_ACCOUNT_LABEL' . $suffix, 'unknown_account');
-                $accounts[$instanceId] = $label;
+        foreach ($whatsappConfigs as $configSet) {
+            foreach ($configSet as $key => $value) {
+                if (Str::startsWith($key, 'instance_id_')) {
+                    $suffix = Str::after($key, 'instance_id_');
+                    $labelKey = 'label_' . $suffix;
+
+                    $accounts[$value] = $configSet[$labelKey] ?? 'unknown_account';
+                }
             }
         }
 
         return $accounts;
     }
+
 
     function getJidForInstance(string $instanceId, string $apiKey): ?string
     {
@@ -6503,7 +7138,8 @@ User: {$receipt['user']} *";
         $drwp_chatId = DB::table('party')->where('srn', $drParty->dr_party)->value('whatsapp_chat_id');
         $crwp_chatId = DB::table('party')->where('srn', $drParty->cr_party)->value('whatsapp_chat_id');
 
-        if (env('TELEGRAM_ENABLED') == 1) {
+        // if (env('TELEGRAM_ENABLED') == 1) {
+        if (config('services.messaging.telegram.enabled')) {
             $this->sendMessageToTelegram($dr_chatId, 'New Attachment', null, 'bot_1', $fileUrl);
             $this->sendMessageToTelegram($cr_chatId, 'New Attachment', null, 'bot_1', $fileUrl);
         }
@@ -6511,7 +7147,8 @@ User: {$receipt['user']} *";
         $drInstanceId = $this->getDynamicInstanceId($drwp_chatId);
         $crInstanceId = $this->getDynamicInstanceId($crwp_chatId);
 
-        if (env('WHATSAPP_ENABLED') == 1) {
+        // if (env('WHATSAPP_ENABLED') == 1) {
+        if (config('services.messaging.whatsapp.enabled')) {
             $this->whatsappService->sendMessage($drwp_chatId,  "New Attachment:", false, $drwp_chatId, null, $drInstanceId);
             if ($request->file('attachment')) {
                 $this->whatsappService->sendFile($drwp_chatId, $fileUrl, $newFileName, 'Attachment', $drInstanceId);
@@ -6555,5 +7192,389 @@ User: {$receipt['user']} *";
         } catch (\Illuminate\Contracts\Encryption\DecryptException $e) {
             abort(404);
         }
+    }
+
+    // public function pending_transaction(Request $request)
+    // {
+    //     // return "ff";
+    //     if ($request->ajax()) {
+    //         $currencies = ['aed', 'cny', 'eur', 'gbp', 'hkd', 'inr', 'usd'];
+    //         $pendingData = collect();
+
+    //         foreach ($currencies as $currency) {
+    //             $table = "transaction_{$currency}";
+
+    //             if (Schema::hasTable($table)) {
+    //                 $records = DB::table("$table as t")
+    //                     ->join('users as u', 'u.id', '=', 't.user_id')
+    //                     ->join('party as pd', 'pd.srn', '=', 't.dr_party')
+    //                     ->join('party as pc', 'pc.srn', '=', 't.cr_party')
+    //                     ->select(
+    //                         DB::raw("'{$currency}' as currency"),
+    //                         't.srn',
+    //                         't.timest',
+    //                         'pd.party_name as dr_party',
+    //                         'pc.party_name as cr_party',
+    //                         'u.user_name',
+    //                         't.amount',
+    //                         't.note',
+    //                         't.status'
+    //                     )
+    //                     ->where('t.status', '=', 'pending')
+    //                     ->orderBy('t.srn', 'desc')
+    //                     ->get();
+
+    //                 $pendingData = $pendingData->merge($records);
+    //             }
+    //         }
+
+    //         return Datatables::of($pendingData)
+    //             ->addIndexColumn()
+    //             ->addColumn('timest', function ($row) {
+    //                 return date("d-m-Y H:i", strtotime($row->timest));
+    //             })
+    //             ->addColumn('status_action', function ($row) {
+    //                 return '
+    //                 <select class="form-control form-control-sm status-dropdown" data-currency="' . $row->currency . '" data-srn="' . $row->srn . '">
+    //                     <option value="pending" ' . ($row->status == 'pending' ? 'selected' : '') . '>Pending</option>
+    //                     <option value="success">Success</option>
+    //                 </select>
+    //             ';
+    //             })
+    //             ->rawColumns(['status_action'])
+    //             ->make(true);
+    //     }
+    //     $data['title'] = 'Pending Transaction';
+
+    //     return view('admin.Master.pending_transaction', $data);
+    // }
+
+    public function pending_transaction(Request $request)
+    {
+        $user = Auth::user();
+        if ($request->ajax()) {
+            // Fetch all records from pending_transactions table
+            $pendingData = DB::table('pending_transactions as p')
+                ->leftJoin('users as u', 'u.id', '=', 'p.user_id')
+                ->leftJoin('party as pd', 'pd.srn', '=', 'p.dr_party')
+                ->leftJoin('party as pc', 'pc.srn', '=', 'p.cr_party')
+                ->select(
+                    'p.id as srn',
+                    'p.timest',
+                    'p.currency as currency',
+                    'pd.party_name as dr_party',
+                    'pc.party_name as cr_party',
+                    'u.user_name',
+                    'p.tr_amount as amount',
+                    'p.note',
+                    'p.status'
+                )
+                ->where('p.status', '=', 'pending')
+                ->orderBy('p.id', 'desc')
+                ->get();
+
+            return Datatables::of($pendingData)
+                ->addIndexColumn()
+                ->addColumn('timest', function ($row) {
+                    return date("d-m-Y H:i", strtotime($row->timest));
+                })
+                ->editColumn('currency', function ($row) {
+                    $currency = strtoupper($row->currency);
+
+                    // 🎨 Define a set of reusable background colors (Bootstrap or custom)
+                    $bgColors = [
+                        'badge badge-primary',
+                        'badge badge-secondary',
+                        'badge badge-success',
+                        'badge badge-danger',
+                        'badge badge-warning',
+                        'badge badge-info',
+                        // 'badge badge-light',
+                        'badge badge-dark',
+                    ];
+
+                    // 🔢 Assign color by currency hash (loops if > 7)
+                    $index = crc32($currency) % count($bgColors);
+                    $colorClass = $bgColors[$index];
+
+                    // 💬 Return the badge HTML
+                    return '<span class="badge ' . $colorClass . ' px-2 py-1" style="font-size: 15px;">'
+                        . $currency .
+                        '</span>';
+                })
+                ->addColumn('status_action', function ($row) {
+                    return '
+                    <select class="form-control form-control-sm status-dropdown" 
+                        data-currency="' . $row->currency . '" 
+                        data-srn="' . $row->srn . '">
+                        <option value="pending" ' . ($row->status == 'pending' ? 'selected' : '') . '>Pending</option>
+                        <option value="success">Success</option>
+                        <option value="reject">Reject</option>
+                    </select>
+                ';
+                })
+                ->rawColumns(['status_action', 'currency'])
+                ->make(true);
+        }
+
+        $data['title'] = 'Pending Transaction';
+        $data['user_type'] = $user->type;
+        return view('Admin.Master.pending_transaction', $data);
+    }
+
+    // public function update_status(Request $request)
+    // {
+    //     $currency = $request->currency;
+    //     $srn = $request->srn;
+    //     $status = $request->status;
+
+    //     $table = "transaction_{$currency}";
+
+    //     if (!Schema::hasTable($table)) {
+    //         return response()->json(['success' => false, 'message' => 'Invalid table']);
+    //     }
+
+    //     $transaction = DB::table($table)->where('srn', $srn)->first();
+    //     if (!$transaction) {
+    //         return response()->json(['success' => false, 'message' => 'Transaction not found']);
+    //     }
+
+    //     // If not success, just update status
+    //     if ($status !== 'success') {
+    //         DB::table($table)->where('srn', $srn)->update(['status' => $status]);
+    //         return response()->json(['success' => true, 'message' => 'Status updated']);
+    //     }
+
+    //     $dr_party = $transaction->dr_party;
+    //     $cr_party = $transaction->cr_party;
+    //     $amount   = $transaction->amount;
+
+    //     // --- Find last success for DR party ---
+    //     $lastDr = DB::table($table)
+    //         ->where(function ($q) use ($dr_party) {
+    //             $q->where('dr_party', $dr_party)
+    //                 ->orWhere('cr_party', $dr_party);
+    //         })
+    //         ->where('status', 'success')
+    //         ->where('srn', '<', $srn)
+    //         ->orWhereNull('status')
+    //         ->orderBy('srn', 'desc')
+    //         ->first();
+
+    //     // --- Find last success for CR party ---
+    //     $lastCr = DB::table($table)
+    //         ->where(function ($q) use ($cr_party) {
+    //             $q->where('dr_party', $cr_party)
+    //                 ->orWhere('cr_party', $cr_party);
+    //         })
+    //         ->where('status', 'success')
+    //         ->where('srn', '<', $srn)
+    //         ->orWhereNull('status')
+    //         ->orderBy('srn', 'desc')
+    //         ->first();
+
+    //     // Default balances
+    //     $drBalance = 0;
+    //     $crBalance = 0;
+
+    //     if ($lastDr) {
+    //         $drBalance = $lastDr->dr_party == $dr_party
+    //             ? $lastDr->dr_party_balance
+    //             : $lastDr->cr_party_balance;
+    //     }
+
+    //     if ($lastCr) {
+    //         $crBalance = $lastCr->cr_party == $cr_party
+    //             ? $lastCr->cr_party_balance
+    //             : $lastCr->dr_party_balance;
+    //     }
+
+    //     // --- Apply transaction effect ---
+    //     $newDrBalance = $drBalance - $amount;
+    //     $newCrBalance = $crBalance + $amount;
+
+    //     // --- Update record ---
+    //     DB::table($table)
+    //         ->where('srn', $srn)
+    //         ->update([
+    //             'status' => $status,
+    //             'dr_party_balance' => $newDrBalance,
+    //             'cr_party_balance' => $newCrBalance,
+    //         ]);
+    //     return response()->json([
+    //         'success' => true,
+    //         'message' => 'Transaction updated successfully with recalculated balances.',
+    //     ]);
+    // }
+
+    public function update_status(Request $request)
+    {
+        $currency = strtolower($request->currency);
+        $srn = $request->srn;
+        $status = $request->status;
+
+        // 1️⃣ Fetch record using model
+        $pending = PendingTransaction::find($srn);
+
+        if (!$pending) {
+            return response()->json(['success' => false, 'message' => 'Pending transaction not found']);
+        }
+
+        // 2️⃣ Update status always
+        $pending->status = $status;
+        $pending->save();
+
+        // 3️⃣ If not success → stop here
+        if ($status !== 'success') {
+            return response()->json([
+                'success' => true,
+                'message' => 'Transaction status updated',
+            ]);
+        }
+
+        // 4️⃣ Check that currency table exists
+        $table = "transaction_{$currency}";
+        if (!Schema::hasTable($table)) {
+            return response()->json(['success' => false, 'message' => "Transaction table for {$currency} does not exist"]);
+        }
+
+        // 5️⃣ Find previous balances
+        $lastDr = DB::table($table)
+            ->where(function ($q) use ($pending) {
+                $q->where('dr_party', $pending->dr_party)
+                    ->orWhere('cr_party', $pending->dr_party);
+            })
+            ->orderByDesc('srn')
+            ->first();
+
+        $lastCr = DB::table($table)
+            ->where(function ($q) use ($pending) {
+                $q->where('dr_party', $pending->cr_party)
+                    ->orWhere('cr_party', $pending->cr_party);
+            })
+            ->orderByDesc('srn')
+            ->first();
+
+        $drBalance = $lastDr
+            ? ($lastDr->dr_party == $pending->dr_party ? $lastDr->dr_party_balance : $lastDr->cr_party_balance)
+            : 0;
+
+        $crBalance = $lastCr
+            ? ($lastCr->cr_party == $pending->cr_party ? $lastCr->cr_party_balance : $lastCr->dr_party_balance)
+            : 0;
+
+        // 6️⃣ Prepare data for insert
+        $data = [
+            'user_id'           => $pending->user_id,
+            'dr_party'          => $pending->dr_party,
+            'cr_party'          => $pending->cr_party,
+            'amount'            => $pending->tr_amount,
+            'note'              => $pending->note,
+            'long_note'         => $pending->long_note,
+            'attachment'        => $pending->attachment,
+            'timest'            => now(),
+            'dr_party_balance'  => $drBalance - $pending->tr_amount,
+            'cr_party_balance'  => $crBalance + $pending->tr_amount,
+        ];
+
+        // 7️⃣ Insert into currency transaction table
+        $insertID =  DB::table($table)->insert($data);
+
+        $drwp_chatId = DB::table('party')->where('srn', $pending->dr_party)->value('whatsapp_chat_id');
+        $crwp_chatId = DB::table('party')->where('srn', $pending->cr_party)->value('whatsapp_chat_id');
+        $srn = "{$currency}_{$insertID}";
+        $date  = date('d-m-Y');
+        $responseMessage =
+            "Date: *$date*\n" .
+            "Type: *$currency*\n";
+
+        if (!empty($srn)) {
+            $responseMessage .= "Srn: *$srn*\n";
+        }
+        $excludeAttachment = $pending->include_attachment ?? 0;
+        $fileUrl = null;
+        $customFileName = basename($pending->attachment) ?? 'attachment.file';
+
+        // If attachment exists in S3, create temporary download link
+        if ($pending->attachment) {
+            $fileUrl = Storage::disk('s3')->temporaryUrl($pending->attachment, now()->addMinutes(10));
+        }
+
+        // \Log::info('Generated S3 temporary URL:', [
+        //     'file_path' => $pending->attachment,
+        //     'file_url'  => $fileUrl,
+        //     'include_attachment' => $pending->include_attachment,
+        // ]);
+
+        $dr_chatData = DB::table('party')->where('srn', $pending->dr_party)->first();
+        $cr_chatData = DB::table('party')->where('srn', $pending->cr_party)->first();
+        $dr_chatId = $dr_chatData->chat_id;
+        $cr_chatId = $cr_chatData->chat_id;
+        $dr_accNo = $dr_chatData->ac_number;
+        $cr_accNo = $cr_chatData->ac_number;
+
+        $responseMessage .=
+            "Debit Party: *$dr_accNo*\n" .
+            "Credit Party: *$cr_accNo*\n" .
+            "Amount: *$pending->tr_amount*\n" .
+            "Description: *$pending->note*\n";
+        // "Note: *$req->note*";
+
+        // if (env('TELEGRAM_ENABLED') == 1) {
+        if (config('services.messaging.telegram.enabled')) {
+            if ($excludeAttachment == 1) {
+                $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+            } else {
+                $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
+                $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
+            }
+        }
+
+        // if (env('WHATSAPP_ENABLED') == 1) {
+        if (config('services.messaging.whatsapp.enabled')) {
+            $drInstanceId = $this->getDynamicInstanceId($drwp_chatId);
+            $crInstanceId = $this->getDynamicInstanceId($crwp_chatId);
+
+            $this->whatsappService->sendMessage(
+                $drwp_chatId,
+                "Debit Notification:\n" . $responseMessage,
+                false,
+                $drwp_chatId,
+                null,
+                $drInstanceId
+            );
+            if ($excludeAttachment == 1 && $fileUrl) {
+                // \Log::info("Sending file to DR party", [
+                //     'chat_id' => $drwp_chatId,
+                //     'file_url' => $fileUrl,
+                //     'file_name' => $customFileName,
+                //     'instance_id' => $drInstanceId
+                // ]);
+                $this->whatsappService->sendFile($drwp_chatId, $fileUrl, $customFileName, 'Attachment', $drInstanceId);
+                // \Log::info("File send attempted to DR party");
+            }
+
+            $this->whatsappService->sendMessage(
+                $crwp_chatId,
+                "Credit Notification:\n" . $responseMessage,
+                false,
+                $crwp_chatId,
+                null,
+                $crInstanceId,
+            );
+            if ($excludeAttachment == 1 && $fileUrl) {
+                $this->whatsappService->sendFile($crwp_chatId, $fileUrl, $customFileName, 'Attachment', $crInstanceId);
+            }
+        }
+
+
+        // 8️⃣ Optional: delete from pending table
+        // $pending->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => "Transaction marked as success and moved to {$table}.",
+        ]);
     }
 }

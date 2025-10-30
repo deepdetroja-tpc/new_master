@@ -22,11 +22,13 @@ class EmailAddedConfirmation extends Mailable
 
     public function build()
     {
+        $clientUrl = config('services.client.url');
         return $this->subject('Email Added Successfully')
             ->view('emails.added_confirmation')
             ->with([
                 'email' => $this->email,
-                'link' => env('CLIENT_URL') . '/set-password?token=' . $this->token
+                // 'link' => env('CLIENT_URL') . '/set-password?token=' . $this->token
+                'link' => config('services.general.client_url') . '/set-password?token=' . $this->token
             ]);
     }
 }

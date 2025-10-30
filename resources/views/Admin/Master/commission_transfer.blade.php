@@ -247,7 +247,7 @@
                 success: function(response) {
                     console.log(response);
                     if (response.st == 'success') {
-                        var bookName = "{{ env('BOOK_NAME') }}";
+                        var bookName = "{{ config('services.general.book_name') }}";
                         var swal_html =
                             '<style>td{text-align:left;padding:8px;}.swal2-title{padding:0px}.swal2-popup{width:27em;}</style><div style=text-align:-webkit-center;font-size:15px;><table border="1"><tr><td>Srn</td><td>:-</td><td>' +
                             response.msg.srn + '</td></tr><tr><td>Date</td><td>:-</td><td>' + response

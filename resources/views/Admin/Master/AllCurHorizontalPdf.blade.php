@@ -21,7 +21,7 @@
 </style>
 
 <body>
-<h2 style="margin-bottom: 5px;">All Currency Statement : {{ env('BOOK_NAME') }}</h2>
+<h2 style="margin-bottom: 5px;">All Currency Statement : {{ config('services.general.book_name') }}</h2>
 <span>Master / Transaction History</span>
 <h4> All Statement of {{ $party_name }}
     @if(@$from_date && @$to_date)
