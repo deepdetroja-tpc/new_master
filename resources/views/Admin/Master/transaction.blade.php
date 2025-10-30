@@ -1192,23 +1192,18 @@
                     });
                 },
                 error: function(xhr) {
-                    if (xhr.status === 422) {
-                        $(".upload-document").addClass('d-none');
+                    $(".upload-document").addClass('d-none');
+                    $('.error_text').text('');
 
+                    if (xhr.status === 422) {
                         let errors = xhr.responseJSON.errors;
                         $.each(errors, function(key, value) {
-                            $('.' + key + '_error').text(value[0]);
-                            setTimeout(() => {
-                                $('.' + key + '_error').fadeOut();
-                            }, 2000);
-                            $('.' + key + '_error').show();
+                            $('.' + key + '_error').text(value[0]).show();
                         });
+                    } else if (xhr.status === 413) {
+                        $('.attachment_error').text('File size must be less than 10MB.').show();
                     } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Upload Failed',
-                            text: 'Something went wrong!',
-                        });
+                        $('.attachment_error').text('Something went wrong while uploading.').show();
                     }
                 },
                 complete: function() {
