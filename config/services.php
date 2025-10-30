@@ -34,6 +34,7 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
+    
     'telegram' => [
         'bots' => [
             'bot_1' => [
@@ -45,15 +46,6 @@ return [
             'bot_3' => [
                 'token' => env('TELEGRAM_BOT_TOKEN_3'),
             ],
-        ],
-    ],
-    'messaging' => [
-        'telegram' => [
-            'enabled' => env('TELEGRAM_ENABLED', 0),
-        ],
-
-        'whatsapp' => [
-            'enabled' => env('WHATSAPP_ENABLED', 0),
         ],
     ],
 
@@ -66,20 +58,6 @@ return [
         'from' => [
             'address' => env('SMTP_ACC_1_MAIL_FROM_ADDRESS'),
             'name'    => env('SMTP_ACC_1_MAIL_FROM_NAME', 'Book App'),
-        ],
-    ],
-
-    'telegram' => [
-        'bots' => [
-            'bot_1' => [
-                'token' => env('TELEGRAM_BOT_TOKEN'),
-            ],
-            'bot_2' => [
-                'token' => env('TELEGRAM_BOT_TOKEN_2'),
-            ],
-            'bot_3' => [
-                'token' => env('TELEGRAM_BOT_TOKEN_3'),
-            ],
         ],
     ],
 
