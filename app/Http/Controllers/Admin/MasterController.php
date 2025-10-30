@@ -7024,7 +7024,7 @@ User: {$receipt['user']} *";
     public function saveNote(Request $request)
     {
         $request->validate([
-            'notes' => 'required|max:1000000'
+            'notes' => 'sometimes|required|max:1000000'
         ]);
 
         $type = $request->type;

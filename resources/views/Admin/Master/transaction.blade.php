@@ -345,7 +345,8 @@
 
                 <!-- New checkbox -->
                 <div class="form-check mt-2">
-                    <input type="checkbox" class="form-check-input" id="exclude_attachment" name="include_attachment"  value="1">
+                    <input type="checkbox" class="form-check-input" id="exclude_attachment" name="include_attachment"
+                        value="1">
                     <label class="form-check-label" for="exclude_attachment">Include attachment in the
                         notification</label>
                 </div>
@@ -1082,6 +1083,8 @@
         }
 
         $(document).on('click', '.add-note-btn', function() {
+            $('.error_text').text('');
+
             var srn = $(this).data('id');
             var noteStr = $(this).data('long_note') || '';
             noteStr = String(noteStr);
@@ -1097,15 +1100,15 @@
                 <div class="mb-2">
                     <textarea class="form-control" readonly>${note}</textarea>
                 </div>`);
-            });
+                });
 
-            $modalBody.append(`
+                $modalBody.append(`
                 <div class="mb-2 new-note-wrapper">
                     <button type="button" class="btn btn-sm btn-success mt-1 add-more-note">+ Add More</button>
                 </div>`);
 
             } else {
-            $modalBody.append(`
+                $modalBody.append(`
                 <div class="mb-2 new-note-wrapper">
                     <textarea class="form-control new-note" name="notes" placeholder="Add new note"></textarea>
                 </div>`);
