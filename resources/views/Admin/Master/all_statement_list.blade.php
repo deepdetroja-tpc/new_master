@@ -334,19 +334,9 @@
                     },
                     {
                         data: 'attachment',
-                        name: 'attachment',
-                        render: function(data, type, row) {
-                            if (row.status_flag === 'pending') {
-                                return '-';
-                            }
-                            if (data) {
-                                return `<a href="/storage/${data}" target="_blank" class="btn btn-success btn-sm">View</a>`;
-                            } else {
-                                return '-';
-                            }
-                        }
-
+                        name: 'attachment'
                     }
+
                 ],
                 createdRow: function(row, data, dataIndex) {
                     if (data.status_flag === 'pending') {
