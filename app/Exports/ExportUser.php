@@ -19,35 +19,74 @@ class ExportUser implements FromCollection, WithHeadings
         $data->select('p.srn', 'u.user_name', 'p.party_name', 'p.ac_number', 'p.details');
         $partyarray = $data->get();
 
+        $partyBalances = [];
+        
+        foreach ($stringtable as $table_type) {
+            $allParties = DB::table("transaction_$table_type")
+                ->select('dr_party as party')
+                ->distinct()
+                ->union(
+                    DB::table("transaction_$table_type")
+                        ->select('cr_party as party')
+                        ->distinct()
+                )
+                ->get();
+
+            foreach ($allParties as $partyRow) {
+                $partySrn = $partyRow->party;
+                $latestTransaction = DB::table("transaction_$table_type")
+                    ->where('dr_party', $partySrn)
+                    ->orWhere('cr_party', $partySrn)
+                    ->orderBy('srn', 'DESC')
+                    ->first();
+
+                if ($latestTransaction) {
+                    if ($latestTransaction->dr_party == $partySrn) {
+                        $partyBalances[$partySrn][$table_type . '_amount'] = $latestTransaction->dr_party_balance;
+                    } else {
+                        $partyBalances[$partySrn][$table_type . '_amount'] = $latestTransaction->cr_party_balance;
+                    }
+                }
+            }
+        }
+
+        $pendingTransactions = DB::table('pending_transactions')
+            ->where('status', 'pending')
+            ->select('dr_party', 'cr_party', 'tr_amount', 'currency')
+            ->get();
+
+        foreach ($pendingTransactions as $pending) {
+            $currency = strtolower($pending->currency);
+            $dr_party = $pending->dr_party;
+            $cr_party = $pending->cr_party;
+            $amount = $pending->tr_amount;
+
+            if (!isset($partyBalances[$dr_party][$currency . '_amount'])) {
+                $partyBalances[$dr_party][$currency . '_amount'] = 0;
+            }
+            if (!isset($partyBalances[$cr_party][$currency . '_amount'])) {
+                $partyBalances[$cr_party][$currency . '_amount'] = 0;
+            }
+
+            $partyBalances[$dr_party][$currency . '_amount'] -= $amount;
+            $partyBalances[$cr_party][$currency . '_amount'] += $amount;
+        }
+
         $transaction_data = array();
         foreach ($partyarray as $party) {
             $result['srn'] = $party->srn;
             $result['party_name'] = $party->party_name;
             foreach ($stringtable as $table_type) {
-                $data = DB::table("transaction_$table_type");
-                $data->orderBy('srn', 'DESC');
-                $data->where('dr_party', $party->srn);
-                $data->orWhere('cr_party', $party->srn);
-                $trans_array_inr = $data->first();
-
-                if (empty($trans_array_inr)) {
-                    $result[$table_type . '_amount'] = 0;
-                } else {
-                    if ($trans_array_inr->dr_party == $party->srn) {
-                        $result[$table_type . '_amount'] = $trans_array_inr->dr_party_balance;
-                    } else if ($trans_array_inr->cr_party == $party->srn) {
-                        $result[$table_type . '_amount'] = $trans_array_inr->cr_party_balance;
-                    } else {
-                        $result[$table_type . '_amount'] = 0;
-                    }
-                }
+                $result[$table_type . '_amount'] = $partyBalances[$party->srn][$table_type . '_amount'] ?? 0;
             }
+            
             $transaction_data[] = $result;
         }
+        
         $final_data = collect($transaction_data);
         return $final_data;
     }
-
+    
     public function headings(): array
     {
         $headings = ['Srn', 'Party Name'];

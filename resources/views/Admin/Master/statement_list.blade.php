@@ -274,7 +274,12 @@
                 //         }
                 //     }
                 // }
-            ]
+            ],
+            createdRow: function(row, data, dataIndex) {
+                if (data.status_flag === 'pending') {
+                    $(row).css('background-color', '#FFBF00');
+                }
+            }
         });
         $('#filter').on('submit', function(e) {
             oTable.draw();

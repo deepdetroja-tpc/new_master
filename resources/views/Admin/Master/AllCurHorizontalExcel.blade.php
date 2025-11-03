@@ -20,7 +20,8 @@
     <tbody>
     @if($data)
         @foreach ($data as $row)
-            <tr>
+            <?php $bgColor = (isset($row['status_flag']) && $row['status_flag'] === 'pending') ? 'background-color: #FFBF00;' : ''; ?>
+            <tr style="{{ $bgColor }}">
                 <td>{{ $row['srn'] }}</td>
                 <td>{{ date('Y-m-d', strtotime($row['date'])) }}</td>
                 <td>{{ $row['user_name'] }}</td>

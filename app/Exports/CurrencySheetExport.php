@@ -5,8 +5,11 @@ namespace App\Exports;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithTitle;
+use Maatwebsite\Excel\Concerns\WithStyles;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 
-class CurrencySheetExport implements FromArray, WithHeadings, WithTitle
+class CurrencySheetExport implements FromArray, WithHeadings, WithTitle, WithStyles
 {
     protected $currency;
     protected $data;
@@ -38,5 +41,24 @@ class CurrencySheetExport implements FromArray, WithHeadings, WithTitle
     public function title(): string
     {
         return strtoupper($this->currency);
+    }
+
+    public function styles(Worksheet $sheet)
+    {
+        $rowNumber = 2;
+        foreach ($this->data as $row) {
+            if (isset($row['status_flag']) && $row['status_flag'] === 'pending') {
+                $sheet->getStyle("A{$rowNumber}:G{$rowNumber}")->applyFromArray([
+                    'fill' => [
+                        'fillType' => Fill::FILL_SOLID,
+                        'startColor' => [
+                            'rgb' => 'FFBF00',
+                        ],
+                    ],
+                ]);
+            }
+            $rowNumber++;
+        }
+        return [];
     }
 }

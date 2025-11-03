@@ -44,8 +44,9 @@
         <?php if ($statements) { ?>
             @foreach($statements as $type)
             <?php $date = strtotime($type->date);
-            $newDate = date('Y-m-d', $date); ?>
-            <tr>
+            $newDate = date('Y-m-d', $date);
+            $bgColor = (isset($type->status_flag) && $type->status_flag === 'pending') ? 'background-color: #FFBF00;' : ''; ?>
+            <tr style="{{ $bgColor }}">
                 <td>{{ $type->srn }}</td>
                 <td>{{ $newDate }}</td>
                 <td>{{ $type->user_name }}</td>

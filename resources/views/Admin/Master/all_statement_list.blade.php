@@ -10,8 +10,9 @@
             text-overflow: ellipsis;
         }
     }
-   
-    table.dataTable>thead>tr>th:not(.sorting_disabled), table.dataTable>thead>tr>td:not(.sorting_disabled) {
+
+    table.dataTable>thead>tr>th:not(.sorting_disabled),
+    table.dataTable>thead>tr>td:not(.sorting_disabled) {
         padding-right: 25px;
     }
 </style>
@@ -320,6 +321,9 @@
                         data: 'long_note',
                         name: 'long_note',
                         render: function(data, type, row) {
+                            if (row.status_flag === 'pending') {
+                                return '-';
+                            }
                             const noteText = (data && data.trim() !== '') ? 'View Note' : 'Add Note';
                             const btnClass = (data && data.trim() !== '') ? 'btn-success' : 'btn-primary';
                             const escapedNote = String(row.long_note ?? '').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -331,8 +335,24 @@
                     {
                         data: 'attachment',
                         name: 'attachment',
+                        render: function(data, type, row) {
+                            if (row.status_flag === 'pending') {
+                                return '-';
+                            }
+                            if (data) {
+                                return `<a href="/storage/${data}" target="_blank" class="btn btn-success btn-sm">View</a>`;
+                            } else {
+                                return '-';
+                            }
+                        }
+
                     }
-                ]
+                ],
+                createdRow: function(row, data, dataIndex) {
+                    if (data.status_flag === 'pending') {
+                        $(row).css('background-color', '#FFBF00');
+                    }
+                }
             });
             $('#filter').on('submit', function(e) {
                 oTable.draw();
@@ -363,6 +383,9 @@
                 data: 'long_note',
                 name: 'long_note',
                 render: function(data, type, row) {
+                    if (row.status_flag === 'pending') {
+                        return '-';
+                    }
                     const noteText = (data && data.trim() !== '') ? 'View Note' : 'Add Note';
                     const btnClass = (data && data.trim() !== '') ? 'btn-success' : 'btn-primary';
                     const escapedNote = String(row.long_note ?? '').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -375,6 +398,9 @@
                 data: 'attachment',
                 name: 'attachment',
                 render: function(data, type, row) {
+                    if (row.status_flag === 'pending') {
+                        return '-';
+                    }
                     if (data) {
                         return `<a href="/storage/${data}" target="_blank" class="btn btn-success btn-sm">View</a>`;
                     } else {
@@ -429,7 +455,12 @@
                     view: view
                 }
             },
-            columns: column
+            columns: column,
+            createdRow: function(row, data, dataIndex) {
+                if (data.status_flag === 'pending') {
+                    $(row).css('background-color', '#FFBF00');
+                }
+            }
         });
     }
     $('.horizontal_table').on('mouseenter', '.tooltip-trigger', function() {
