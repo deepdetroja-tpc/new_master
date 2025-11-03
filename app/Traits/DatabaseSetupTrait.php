@@ -28,6 +28,32 @@ trait DatabaseSetupTrait
         $this->createUsersTableIfNotExists();
         $this->createSessionsTableIfNotExists();
         $this->createPendingTransactionsTableIfNotExists();
+
+        $this->addOrModifyColumn(
+            'pending_transactions',
+            'info',
+            "`info` TINYINT(1) DEFAULT 0 AFTER `include_attachment`"
+        );
+
+        $this->addOrModifyColumn(
+            'pending_transactions',
+            'actual_rate',
+            "`actual_rate` DECIMAL(10,2) NULL AFTER `info`"
+        );
+
+
+
+        $this->addOrModifyColumn(
+            'pending_transactions',
+            'map',
+            "`map` VARCHAR(30) NULL AFTER `actual_rate`"
+        );
+
+        $this->addOrModifyColumn(
+            'pending_transactions',
+            'p_tran_id',
+            "`p_tran_id` VARCHAR(50) NULL AFTER `map`"
+        );
     }
 
 
@@ -115,7 +141,7 @@ trait DatabaseSetupTrait
                 `attachment` VARCHAR(255) NULL
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
         ");
-        } 
+        }
         // else {
         //     if (!Schema::hasColumn($tableName, 'status')) {
         //         DB::statement("ALTER TABLE `{$tableName}` ADD `status` VARCHAR(50) NULL AFTER `attachment`");
@@ -235,6 +261,9 @@ trait DatabaseSetupTrait
                 $table->string('attachment', 255)->nullable();
                 $table->boolean('include_attachment')->default(false)
                     ->comment('1 = include attachment in notification, 0 = exclude');
+                $table->tinyInteger('info')->default(0);
+                $table->decimal('actual_rate', 10, 2)->nullable();
+                $table->string('map', 30)->nullable();
                 $table->timestamps();
             });
         }

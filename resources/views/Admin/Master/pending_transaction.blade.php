@@ -35,6 +35,15 @@
         .error_text {
             font-size: 16px;
         }
+
+        tr.child-linked td {
+            border-top: none !important;
+        }
+
+        /* Make child rows slightly indented and visually lighter */
+        tr.child-linked td:first-child {
+            font-style: italic;
+        }
     </style>
     <div class="page-header">
         <div>
@@ -52,8 +61,8 @@
                 <div class="card-header-divider">
                     <div class="card-body">
                         <div class="table-responsive">
-                            <table class="table data-table table-striped table-hover table-fw-widget"
-                                id="pending-transactions-table" width="100%">
+                            <table class="table data-table  table-hover table-fw-widget" id="pending-transactions-table"
+                                width="100%">
                                 <thead>
                                     <tr>
                                         <th>Sr</th>
@@ -63,6 +72,44 @@
                                         <th>CR Party</th>
                                         <th>Amount</th>
                                         <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="page-header">
+        <div>
+            <h2 class="main-content-title tx-24 mg-b-5">Reject Transaction <span style="text-transform: uppercase;"></h2>
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item">Master</li>
+                <li class="breadcrumb-item active" aria-current="page">Reject Transaction list</li>
+            </ol>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-12">
+            <div class="card custom-card">
+                <div class="card-header-divider">
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table data-table table-striped table-hover table-fw-widget"
+                                id="reject-transactions-table" width="100%">
+                                <thead>
+                                    <tr>
+                                        <th>Sr</th>
+                                        <th>Currency</th>
+                                        <th>Date/Time</th>
+                                        <th>DR Party</th>
+                                        <th>CR Party</th>
+                                        <th>Amount</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -88,7 +135,12 @@
             var table = $('#pending-transactions-table').DataTable({
                 processing: true,
                 serverSide: true,
-                ajax: "{{ route('pending_transaction') }}",
+                ajax: {
+                    url: "{{ route('pending_transaction') }}",
+                    data: {
+                        status: 'pending'
+                    }
+                },
                 columns: [{
                         data: 'srn',
                         name: 'srn'
@@ -120,12 +172,51 @@
                         searchable: false
                     },
                 ],
+                rowCallback: function(row, data) {
+                    $(row).addClass(data.rowClass);
+                },
                 initComplete: function() {
                     // ✅ Hide "Status" column if user type ≠ 1
                     if (USER_TYPE !== 1) {
                         table.column(6).visible(false);
                     }
                 }
+            });
+
+            var rejectTable = $('#reject-transactions-table').DataTable({
+                processing: true,
+                serverSide: true,
+                ajax: {
+                    url: "{{ route('pending_transaction') }}",
+                    data: {
+                        status: 'reject'
+                    }
+                },
+                columns: [{
+                        data: 'srn',
+                        name: 'srn'
+                    },
+                    {
+                        data: 'currency',
+                        name: 'currency'
+                    },
+                    {
+                        data: 'timest',
+                        name: 'timest'
+                    },
+                    {
+                        data: 'dr_party',
+                        name: 'dr_party'
+                    },
+                    {
+                        data: 'cr_party',
+                        name: 'cr_party'
+                    },
+                    {
+                        data: 'amount',
+                        name: 'amount'
+                    }
+                ]
             });
 
             $(document).on('change', '.status-dropdown', function() {
@@ -184,6 +275,7 @@
 
                                     // ✅ Remove row after success
                                     table.row(row).remove().draw(false);
+                                    rejectTable.ajax.reload(null, false);
                                 } else {
                                     Swal.fire({
                                         icon: 'error',

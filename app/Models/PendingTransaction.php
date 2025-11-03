@@ -21,6 +21,6 @@ class PendingTransaction extends Model
         'timest',
         'note',
         'long_note',
-        'attachment','include_attachment'
+        'attachment','include_attachment','p_tran_id','map','actual_rate','info'
     ];
 }

@@ -1055,7 +1055,7 @@ class MasterController extends Controller
                         ->where('t.srn', $insertID)
                         ->first();
                 } else {
-                    \Log::info("else pen");
+                    // \Log::info("else pen");
                     $pendingTransaction = PendingTransaction::create([
                         'user_id'       => Auth::user()->id,
                         'dr_party'      => $req->dr_party,
@@ -1107,7 +1107,7 @@ class MasterController extends Controller
                 // );
 
                 $receipt = [
-                    'srn'         => (strtoupper($type) . '_' . strval($insertID)),
+                    'srn'         => ('P' . strtoupper($type) . '_' . $insertID),
                     'date'        => date('d-m-Y'),
                     'dr_party'    => $retrivedata->dr_party,
                     'cr_party'    => $retrivedata->cr_party,
@@ -1881,7 +1881,6 @@ class MasterController extends Controller
                 $to_table = "transaction_$req->to_currency";
 
                 $result = $this->utils->getPartyData($table, $req->party);
-
                 if (empty($result)) {
                     $party_bal = 0;
                 } else if ($result->dr_party == $req->party) {
@@ -1957,34 +1956,62 @@ class MasterController extends Controller
                     'dr_party_balance' => $toexch_remain_bal,
                     'cr_party_balance' => $to_remain_bal,
                     'info' => $ConversionInfo['info'],
-                    'actual_rate' => $ConversionInfo['actual_rate']
+                    'actual_rate' => $ConversionInfo['actual_rate'],
                 );
 
                 if (!empty($insert_data && $to_insert_data)) {
-                    $from_insert = DB::table($table)->insertGetId($insert_data);
-                    $to_insert = DB::table($to_table)->insertGetId($to_insert_data);
+                    // $from_insert = DB::table($table)->insertGetId($insert_data);
+                    // $to_insert = DB::table($to_table)->insertGetId($to_insert_data);
 
                     $MapId = Str::random(10);
-
-                    $checkExists = DB::table($table)->where('map', $MapId)->exists();
+                    $checkExists = DB::table('pending_transactions')->where('map', $MapId)->exists();
                     if ($checkExists) {
                         $MapId = Str::random(10);
                     }
 
-                    DB::table($table)
-                        ->where('srn', $from_insert)
-                        ->update(['map' => $req->to_currency . '_' . $MapId]);
+                    $from_pendingTransaction = PendingTransaction::create([
+                        'timest'        => date('Y-m-d H:i:s'),
+                        'user_id'       => Auth::User()->id,
+                        'dr_party'      => $req->party,
+                        'cr_party'      => $ExchSrn,
+                        'currency' => strtoupper($req->from_currency) . '-' . strtoupper($req->to_currency),
+                        'tr_amount'     => $req->from_amount,
+                        'status'        => 'pending',
+                        'note' => "exch " . $req->from_currency . "_" . $req->to_currency . " " . $req->from_amount . " x " . $req->rate_amount . " = " . $req->to_amount,
+                        'actual_rate' => $ConversionInfo['actual_rate'],
+                        'map' =>  $req->to_currency . '_' . $MapId,
+                        'info' => $ConversionInfo['info'],
+                    ]);
 
-                    DB::table($to_table)
-                        ->where('srn', $to_insert)
-                        ->update(['map' => $req->from_currency . '_' . $MapId]);
+                    $to_pendingTransaction = PendingTransaction::create([
+                        'timest'        => date('Y-m-d H:i:s'),
+                        'user_id'       => Auth::User()->id,
+                        'dr_party'      => $ExchSrn,
+                        'cr_party'      => $req->party,
+                        'currency' => strtoupper($req->from_currency) . '-' . strtoupper($req->to_currency),
+                        'tr_amount'     => $req->to_amount,
+                        'status'        => 'pending',
+                        'note' => "exch " . $req->from_currency . "_" . $req->to_currency . " " . $req->from_amount . " x " . $req->rate_amount . " = " . $req->to_amount,
+                        'actual_rate' => $ConversionInfo['actual_rate'],
+                        'map' =>  $req->from_currency . '_' . $MapId,
+                        'p_tran_id' => $from_pendingTransaction->id,
+                        'info' => $ConversionInfo['info'],
+                    ]);
+
+                    // DB::table($table)
+                    //     ->where('srn', $from_insert)
+                    //     ->update(['map' => $req->to_currency . '_' . $MapId]);
+
+                    // DB::table($to_table)
+                    //     ->where('srn', $to_insert)
+                    //     ->update(['map' => $req->from_currency . '_' . $MapId]);
 
                     $builder = DB::table("party");
                     $builder->where('srn', $req->party);
                     $party_name = $builder->first();
                     $receipt = array(
-                        'from_srn' => (strtoupper($req->from_currency) . '_' . strval($from_insert)),
-                        'to_srn' => (strtoupper($req->to_currency) . '_' . strval($to_insert)),
+                        'from_srn' => 'P_' . (strtoupper($req->from_currency) . '_' . strval($from_pendingTransaction->id)),
+                        'to_srn' => 'P_' . (strtoupper($req->to_currency) . '_' . strval($to_pendingTransaction->id)),
                         'date' => date('d-m-Y'),
                         'party' => $party_name->party_name,
                         'from_amount' => $req->from_amount,
@@ -1995,10 +2022,11 @@ class MasterController extends Controller
                 } else {
                     $msg = array("st" => "failed", "msg" => "Failed");
                 }
-                if ($from_insert && $to_insert) {
-                    $chatId = DB::table('party')->where('srn', $req->party)->value('chat_id');
-                    $bookName = $_ENV['BOOK_NAME'];
-                    $message = "*Sell {$req->from_currency} & Buy {$req->to_currency} : $bookName
+
+                if ($from_pendingTransaction->id && $to_pendingTransaction->id) {
+                $chatId = DB::table('party')->where('srn', $req->party)->value('chat_id');
+                $bookName = $_ENV['BOOK_NAME'];
+                $message = "*Sell {$req->from_currency} & Buy {$req->to_currency} : $bookName
 Srn: {$receipt['from_srn']}   {$receipt['date']}
 Party: {$receipt['party']}  Amount = {$receipt['from_amount']}
 Notes: {$receipt['note']}
@@ -2010,9 +2038,10 @@ Party: {$receipt['party']}  Amount = {$receipt['amount']}
 Notes: {$receipt['note']}
 User: {$receipt['user']} *";
 
+
                     // if (env('TELEGRAM_ENABLED') == 1) {
                     if (config('services.messaging.telegram.enabled')) {
-                        $this->sendMessageToTelegram($chatId, $message);
+                        // $this->sendMessageToTelegram($chatId, $message);
                     }
                     $msg = array("st" => "success", "msg" => $receipt);
                 }
@@ -3740,7 +3769,7 @@ User: {$receipt['user']} *";
                 //\Log::info('transactionData:', $transactionData);
                 //\Log::info('insertID: ' . $insertID);
 
-                $srn = $insertID ? "{$type}_{$insertID}" : '';
+                $srn = $insertID ? "p{$type}_{$insertID}" : '';
 
                 $responseMessage = "Date: *$date*\n";
                 $responseMessage .= $srn ? "Srn: *$srn*\n" : "Type: *$type*\n";
@@ -6211,7 +6240,7 @@ User: {$receipt['user']} *";
 
                 // $insertID = DB::table($stringtable)->insertGetId($transactionData);
 
-                $srn = $insertID ? "{$type}_{$insertID}" : '';
+                $srn = $insertID ? "P{$type}_{$insertID}" : '';
 
                 $responseMessage = "Date: *$date*\n";
                 $responseMessage .= $srn ? "Srn: *$srn*\n" : "Type: *$type*\n";
@@ -7052,46 +7081,6 @@ User: {$receipt['user']} *";
         return response()->json(['status' => 'success']);
     }
 
-
-
-    // public function uploadDocument(Request $request)
-    // {
-    //     $request->validate([
-    //         'attachment' => 'required|max:10240',
-    //         'attachment_name' => 'required'
-    //     ]);
-
-    //     $type = $request->type;
-    //     $srn = $request->srn;
-
-    //     $drParty = DB::table("transaction_$type")
-    //         ->where('srn', $srn)
-    //         ->Select('dr_party')
-    //         ->first();
-
-    //     $party = DB::table('party as p')
-    //         ->where('p.srn', $drParty->dr_party)
-    //         ->first();
-
-    //     $file = $request->file('attachment');
-    //     $extension = $file->getClientOriginalExtension();
-
-    //     $ac_number = $party->ac_number ?? '0';
-    //     $attachment_name = str_replace(' ', '_', $request->attachment_name);
-    //     $customFileName = "{$ac_number}_{$srn}_{$type}_{$attachment_name}.{$extension}";
-    //     $file->storeAs('public/attachments', $customFileName);
-
-    //     $dbPath = "attachments/{$customFileName}";
-
-    //     DB::table("transaction_$type")
-    //         ->where('srn', $srn)
-    //         ->update([
-    //             'attachment' => $dbPath,
-    //         ]);
-
-    //     return response()->json(['status' => 'success']);
-    // }
-
     public function uploadDocument(Request $request)
     {
         $request->validate([
@@ -7196,65 +7185,11 @@ User: {$receipt['user']} *";
         }
     }
 
-    // public function pending_transaction(Request $request)
-    // {
-    //     // return "ff";
-    //     if ($request->ajax()) {
-    //         $currencies = ['aed', 'cny', 'eur', 'gbp', 'hkd', 'inr', 'usd'];
-    //         $pendingData = collect();
-
-    //         foreach ($currencies as $currency) {
-    //             $table = "transaction_{$currency}";
-
-    //             if (Schema::hasTable($table)) {
-    //                 $records = DB::table("$table as t")
-    //                     ->join('users as u', 'u.id', '=', 't.user_id')
-    //                     ->join('party as pd', 'pd.srn', '=', 't.dr_party')
-    //                     ->join('party as pc', 'pc.srn', '=', 't.cr_party')
-    //                     ->select(
-    //                         DB::raw("'{$currency}' as currency"),
-    //                         't.srn',
-    //                         't.timest',
-    //                         'pd.party_name as dr_party',
-    //                         'pc.party_name as cr_party',
-    //                         'u.user_name',
-    //                         't.amount',
-    //                         't.note',
-    //                         't.status'
-    //                     )
-    //                     ->where('t.status', '=', 'pending')
-    //                     ->orderBy('t.srn', 'desc')
-    //                     ->get();
-
-    //                 $pendingData = $pendingData->merge($records);
-    //             }
-    //         }
-
-    //         return Datatables::of($pendingData)
-    //             ->addIndexColumn()
-    //             ->addColumn('timest', function ($row) {
-    //                 return date("d-m-Y H:i", strtotime($row->timest));
-    //             })
-    //             ->addColumn('status_action', function ($row) {
-    //                 return '
-    //                 <select class="form-control form-control-sm status-dropdown" data-currency="' . $row->currency . '" data-srn="' . $row->srn . '">
-    //                     <option value="pending" ' . ($row->status == 'pending' ? 'selected' : '') . '>Pending</option>
-    //                     <option value="success">Success</option>
-    //                 </select>
-    //             ';
-    //             })
-    //             ->rawColumns(['status_action'])
-    //             ->make(true);
-    //     }
-    //     $data['title'] = 'Pending Transaction';
-
-    //     return view('admin.Master.pending_transaction', $data);
-    // }
-
     public function pending_transaction(Request $request)
     {
         $user = Auth::user();
         if ($request->ajax()) {
+            $status = $request->get('status', 'pending');
             // Fetch all records from pending_transactions table
             $pendingData = DB::table('pending_transactions as p')
                 ->leftJoin('users as u', 'u.id', '=', 'p.user_id')
@@ -7269,9 +7204,10 @@ User: {$receipt['user']} *";
                     'u.user_name',
                     'p.tr_amount as amount',
                     'p.note',
-                    'p.status'
+                    'p.status',
+                    'p_tran_id'
                 )
-                ->where('p.status', '=', 'pending')
+                ->where('p.status', '=', $status)
                 ->orderBy('p.id', 'desc')
                 ->get();
 
@@ -7283,7 +7219,7 @@ User: {$receipt['user']} *";
                 ->editColumn('currency', function ($row) {
                     $currency = strtoupper($row->currency);
 
-                    // 🎨 Define a set of reusable background colors (Bootstrap or custom)
+                    // Define a set of reusable background colors (Bootstrap or custom)
                     $bgColors = [
                         'badge badge-primary',
                         'badge badge-secondary',
@@ -7295,27 +7231,53 @@ User: {$receipt['user']} *";
                         'badge badge-dark',
                     ];
 
-                    // 🔢 Assign color by currency hash (loops if > 7)
+                    // Assign color by currency hash (loops if > 7)
                     $index = crc32($currency) % count($bgColors);
                     $colorClass = $bgColors[$index];
 
-                    // 💬 Return the badge HTML
+                    // Return the badge HTML
                     return '<span class="badge ' . $colorClass . ' px-2 py-1" style="font-size: 15px;">'
                         . $currency .
                         '</span>';
                 })
-                ->addColumn('status_action', function ($row) {
+                // ->addColumn('status_action', function ($row) use ($status) {
+                //     if ($status !== 'pending') return ''; // hide dropdown for reject/success
+
+                //     return '
+                //     <select class="form-control form-control-sm status-dropdown" 
+                //         data-currency="' . $row->currency . '" 
+                //         data-srn="' . $row->srn . '">
+                //         <option value="pending" ' . ($row->status == 'pending' ? 'selected' : '') . '>Pending</option>
+                //         <option value="success">Success</option>
+                //         <option value="reject">Reject</option>
+                //     </select>';
+                // })
+                ->addColumn('status_action', function ($row) use ($status) {
+                    if ($status !== 'pending') {
+                        return '<span class="badge bg-secondary text-white px-2 py-1">' . ucfirst($row->status) . '</span>';
+                    }
+
+                    // If child (has p_tran_id) → no dropdown (hide)
+                    if (!empty($row->p_tran_id)) {
+                        return '';
+                    }
+
+                    // Only show dropdown for parent/standalone
                     return '
-                    <select class="form-control form-control-sm status-dropdown" 
-                        data-currency="' . $row->currency . '" 
-                        data-srn="' . $row->srn . '">
+                    <select class="form-control form-control-sm status-dropdown"
+                        data-currency="' . e($row->currency) . '"
+                        data-srn="' . e($row->srn) . '"
+                        data-ptran="' . e($row->p_tran_id ?? '') . '">
                         <option value="pending" ' . ($row->status == 'pending' ? 'selected' : '') . '>Pending</option>
                         <option value="success">Success</option>
                         <option value="reject">Reject</option>
-                    </select>
-                ';
+                    </select>';
                 })
-                ->rawColumns(['status_action', 'currency'])
+                ->addColumn('rowClass', function ($row) {
+                    return $row->p_tran_id ? 'child-linked' : 'parent-linked';
+                })
+
+                ->rawColumns(['status_action', 'currency', 'rowClass'])
                 ->make(true);
         }
 
@@ -7324,109 +7286,41 @@ User: {$receipt['user']} *";
         return view('Admin.Master.pending_transaction', $data);
     }
 
-    // public function update_status(Request $request)
-    // {
-    //     $currency = $request->currency;
-    //     $srn = $request->srn;
-    //     $status = $request->status;
-
-    //     $table = "transaction_{$currency}";
-
-    //     if (!Schema::hasTable($table)) {
-    //         return response()->json(['success' => false, 'message' => 'Invalid table']);
-    //     }
-
-    //     $transaction = DB::table($table)->where('srn', $srn)->first();
-    //     if (!$transaction) {
-    //         return response()->json(['success' => false, 'message' => 'Transaction not found']);
-    //     }
-
-    //     // If not success, just update status
-    //     if ($status !== 'success') {
-    //         DB::table($table)->where('srn', $srn)->update(['status' => $status]);
-    //         return response()->json(['success' => true, 'message' => 'Status updated']);
-    //     }
-
-    //     $dr_party = $transaction->dr_party;
-    //     $cr_party = $transaction->cr_party;
-    //     $amount   = $transaction->amount;
-
-    //     // --- Find last success for DR party ---
-    //     $lastDr = DB::table($table)
-    //         ->where(function ($q) use ($dr_party) {
-    //             $q->where('dr_party', $dr_party)
-    //                 ->orWhere('cr_party', $dr_party);
-    //         })
-    //         ->where('status', 'success')
-    //         ->where('srn', '<', $srn)
-    //         ->orWhereNull('status')
-    //         ->orderBy('srn', 'desc')
-    //         ->first();
-
-    //     // --- Find last success for CR party ---
-    //     $lastCr = DB::table($table)
-    //         ->where(function ($q) use ($cr_party) {
-    //             $q->where('dr_party', $cr_party)
-    //                 ->orWhere('cr_party', $cr_party);
-    //         })
-    //         ->where('status', 'success')
-    //         ->where('srn', '<', $srn)
-    //         ->orWhereNull('status')
-    //         ->orderBy('srn', 'desc')
-    //         ->first();
-
-    //     // Default balances
-    //     $drBalance = 0;
-    //     $crBalance = 0;
-
-    //     if ($lastDr) {
-    //         $drBalance = $lastDr->dr_party == $dr_party
-    //             ? $lastDr->dr_party_balance
-    //             : $lastDr->cr_party_balance;
-    //     }
-
-    //     if ($lastCr) {
-    //         $crBalance = $lastCr->cr_party == $cr_party
-    //             ? $lastCr->cr_party_balance
-    //             : $lastCr->dr_party_balance;
-    //     }
-
-    //     // --- Apply transaction effect ---
-    //     $newDrBalance = $drBalance - $amount;
-    //     $newCrBalance = $crBalance + $amount;
-
-    //     // --- Update record ---
-    //     DB::table($table)
-    //         ->where('srn', $srn)
-    //         ->update([
-    //             'status' => $status,
-    //             'dr_party_balance' => $newDrBalance,
-    //             'cr_party_balance' => $newCrBalance,
-    //         ]);
-    //     return response()->json([
-    //         'success' => true,
-    //         'message' => 'Transaction updated successfully with recalculated balances.',
-    //     ]);
-    // }
-
     public function update_status(Request $request)
     {
         $currency = strtolower($request->currency);
         $srn = $request->srn;
         $status = $request->status;
 
-        // 1️⃣ Fetch record using model
+        // Fetch record using model
         $pending = PendingTransaction::find($srn);
 
         if (!$pending) {
             return response()->json(['success' => false, 'message' => 'Pending transaction not found']);
         }
 
-        // 2️⃣ Update status always
+        //  Update status always
         $pending->status = $status;
         $pending->save();
 
-        // 3️⃣ If not success → stop here
+        $linked = PendingTransaction::where('p_tran_id', $pending->id)->first();
+
+        if ($linked) {
+            $linked->status = $status;
+            $linked->save();
+
+            //for exchange currency
+            if ($linked->status == "success") {
+                $msg = $this->finalizeExchange($pending, $linked);
+
+                return response()->json([
+                    'success' => $msg['st'] === 'success',
+                    'message' => $msg['msg'],
+                ]);
+            }
+        }
+
+        // If not success → stop here
         if ($status !== 'success') {
             return response()->json([
                 'success' => true,
@@ -7434,13 +7328,13 @@ User: {$receipt['user']} *";
             ]);
         }
 
-        // 4️⃣ Check that currency table exists
+        // Check that currency table exists
         $table = "transaction_{$currency}";
         if (!Schema::hasTable($table)) {
             return response()->json(['success' => false, 'message' => "Transaction table for {$currency} does not exist"]);
         }
 
-        // 5️⃣ Find previous balances
+        //  Find previous balances
         $lastDr = DB::table($table)
             ->where(function ($q) use ($pending) {
                 $q->where('dr_party', $pending->dr_party)
@@ -7465,7 +7359,7 @@ User: {$receipt['user']} *";
             ? ($lastCr->cr_party == $pending->cr_party ? $lastCr->cr_party_balance : $lastCr->dr_party_balance)
             : 0;
 
-        // 6️⃣ Prepare data for insert
+        // Prepare data for insert
         $data = [
             'user_id'           => $pending->user_id,
             'dr_party'          => $pending->dr_party,
@@ -7478,8 +7372,7 @@ User: {$receipt['user']} *";
             'dr_party_balance'  => $drBalance - $pending->tr_amount,
             'cr_party_balance'  => $crBalance + $pending->tr_amount,
         ];
-
-        // 7️⃣ Insert into currency transaction table
+        // Insert into currency transaction table
         $insertID =  DB::table($table)->insert($data);
 
         $drwp_chatId = DB::table('party')->where('srn', $pending->dr_party)->value('whatsapp_chat_id');
@@ -7522,14 +7415,15 @@ User: {$receipt['user']} *";
             "Description: *$pending->note*\n";
         // "Note: *$req->note*";
 
-        // if (env('TELEGRAM_ENABLED') == 1) {
-        if (config('services.messaging.telegram.enabled')) {
-            if ($excludeAttachment == 1) {
-                $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
-                $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
-            } else {
-                $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
-                $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
+        if (env('TELEGRAM_ENABLED') == 1) {
+            if (config('services.messaging.telegram.enabled')) {
+                if ($excludeAttachment == 1) {
+                    $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                    $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                } else {
+                    $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
+                    $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
+                }
             }
         }
 
@@ -7570,13 +7464,170 @@ User: {$receipt['user']} *";
             }
         }
 
-
-        // 8️⃣ Optional: delete from pending table
+        // Optional: delete from pending table
         // $pending->delete();
 
         return response()->json([
             'success' => true,
             'message' => "Transaction marked as success and moved to {$table}.",
         ]);
+    }
+
+    public function finalizeExchange(PendingTransaction $pending, PendingTransaction $linked)
+    {
+        try {
+            $get_exch = $this->utils->getExchParty(Auth::User()->user_name);
+            if (!empty($get_exch)) {
+                $f_currency = $pending->currency;
+
+                // Split into from_currency and to_currency
+                [$from_currency, $to_currency] = explode('-', strtoupper($f_currency));
+
+                // Build table names
+                $table = "transaction_" . strtolower($from_currency);
+                $to_table   = "transaction_" . strtolower($to_currency);
+
+                $result = $this->utils->getPartyData($table, $pending->dr_party);
+
+                if (empty($result)) {
+                    $party_bal = 0;
+                } else if ($result->dr_party == $pending->dr_party) {
+                    $party_bal = $result->dr_party_balance;
+                } else if ($result->cr_party == $pending->dr_party) {
+                    $party_bal = $result->cr_party_balance;
+                } else {
+                    $party_bal = 0;
+                }
+
+                $ExchSrn = $get_exch[0]->srn;
+
+                $exch_party = $this->utils->getPartyData($table, $ExchSrn);
+
+                if (empty($exch_party)) {
+                    $exchparty_bal = 0;
+                } else if ($exch_party->dr_party == $ExchSrn) {
+                    $exchparty_bal = $exch_party->dr_party_balance;
+                } else if ($exch_party->cr_party == $ExchSrn) {
+                    $exchparty_bal = $exch_party->cr_party_balance;
+                } else {
+                    $exchparty_bal = 0;
+                }
+
+                $exch_remain_bal = $exchparty_bal + round($pending->tr_amount);
+                $remain_bal = $party_bal - round($pending->tr_amount);
+
+                $insert_data = array(
+                    'timest' => date('Y-m-d H:i:s'),
+                    'user_id' => Auth::User()->id,
+                    'dr_party' => $pending->dr_party,
+                    'cr_party' => $ExchSrn,
+                    'amount' => $pending->tr_amount,
+                    'note' =>  $pending->note,
+                    'dr_party_balance' => $remain_bal,
+                    'cr_party_balance' => $exch_remain_bal,
+                    'info' => $pending->info,
+                    'actual_rate' => $pending->actual_rate,
+                    'map' => $linked->map,
+                );
+
+                $to_result = $this->utils->getPartyData($to_table, $pending->dr_party);
+
+                if (empty($to_result)) {
+                    $toparty_bal = 0;
+                } else if ($to_result->dr_party == $pending->dr_party) {
+                    $toparty_bal = $to_result->dr_party_balance;
+                } else if ($to_result->cr_party == $pending->dr_party) {
+                    $toparty_bal = $to_result->cr_party_balance;
+                } else {
+                    $toparty_bal = 0;
+                }
+
+                $toexch_result = $this->utils->getPartyData($to_table, $ExchSrn);
+
+                if (empty($toexch_result)) {
+                    $toexchparty_bal = 0;
+                } else if ($toexch_result->dr_party == $ExchSrn) {
+                    $toexchparty_bal = $toexch_result->dr_party_balance;
+                } else if ($toexch_result->cr_party == $ExchSrn) {
+                    $toexchparty_bal = $toexch_result->cr_party_balance;
+                } else {
+                    $toexchparty_bal = 0;
+                }
+
+                $toexch_remain_bal = ($toexchparty_bal - (round($linked->tr_amount)));
+                $to_remain_bal = ($toparty_bal + (round($linked->tr_amount)));
+
+                $to_insert_data = array(
+                    'timest' => date('Y-m-d H:i:s'),
+                    'user_id' => Auth::User()->id,
+                    'cr_party' => $pending->dr_party,
+                    'dr_party' => $ExchSrn,
+                    'amount' => $linked->tr_amount,
+                    'note' => $linked->note,
+                    'dr_party_balance' => $toexch_remain_bal,
+                    'cr_party_balance' => $to_remain_bal,
+                    'info' => $linked->info,
+                    'actual_rate' => $linked->actual_rate,
+                    'map' => $linked->map,
+                );
+
+                if (!empty($insert_data && $to_insert_data)) {
+                    $from_insert = DB::table($table)->insertGetId($insert_data);
+                    $to_insert = DB::table($to_table)->insertGetId($to_insert_data);
+
+                    $builder = DB::table("party");
+                    $builder->where('srn', $pending->dr_party);
+                    $party_name = $builder->first();
+
+                    $rate_amount = 0;
+                    if (preg_match('/x\s*([\d.]+)/i', $pending->note, $matches)) {
+                        $rate_amount = $matches[1];
+                    }
+
+                    $receipt = array(
+                        'from_srn' => (strtoupper($from_currency) . '_' . strval($from_insert)),
+                        'to_srn' => (strtoupper($to_currency) . '_' . strval($to_insert)),
+                        'date' => date('d-m-Y'),
+                        'party' => $party_name->party_name,
+                        'from_amount' => $pending->tr_amount,
+                        'amount' => $linked->tr_amount,
+                        'note' => "exch " . $from_currency . "_" . $to_currency . " " . $pending->tr_amount . " x " . $rate_amount . " = " . $linked->tr_amount . " (" . $pending->actual_rate . ")",
+                        'user' => Auth::User()->user_name,
+                    );
+
+                    if ($from_insert && $to_insert) {
+                        $chatId = DB::table('party')->where('srn', $pending->dr_party)->value('chat_id');
+                        $bookName = $_ENV['BOOK_NAME'];
+                        $message = "*Sell {$from_currency} & Buy {$to_currency} : $bookName
+Srn: {$receipt['from_srn']}   {$receipt['date']}
+Party: {$receipt['party']}  Amount = {$receipt['from_amount']}
+Notes: {$receipt['note']}
+User: {$receipt['user']}
+
+Sell {$to_currency} & Buy {$from_currency} : $bookName
+Srn: {$receipt['to_srn']}   {$receipt['date']}
+Party: {$receipt['party']}  Amount = {$receipt['amount']}
+Notes: {$receipt['note']}
+User: {$receipt['user']} *";
+
+                        if (config('services.messaging.telegram.enabled')) {
+                            $this->sendMessageToTelegram($chatId, $message);
+                        }
+                        $msg = array("st" => "success", "msg" => $receipt);
+                    }
+                } else {
+                    $msg = array("st" => "failed", "msg" => "Failed");
+                }
+            } else {
+                $msg = array("st" => "exch", "msg" => "Please Insert exchange party and it's name should be EXCH_" . Auth::User()->user_name);
+            }
+        } catch (\Throwable $e) {
+            \Log::error('FinalizeExchange Error: ' . $e->getMessage() . ' in ' . $e->getFile() . ' on line ' . $e->getLine(), [
+                'trace' => $e->getTraceAsString(),
+            ]);
+            $msg = array("st" => "error", "msg" => "Error occurred while finalizing exchange.");
+        }
+
+        return $msg;
     }
 }
