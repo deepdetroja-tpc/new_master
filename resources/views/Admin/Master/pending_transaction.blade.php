@@ -176,7 +176,7 @@
                     $(row).addClass(data.rowClass);
                 },
                 initComplete: function() {
-                    // ✅ Hide "Status" column if user type ≠ 1
+                    // Hide "Status" column if user type ≠ 1
                     if (USER_TYPE !== 1) {
                         table.column(6).visible(false);
                     }
@@ -242,7 +242,7 @@
                     }
                 }).then((result) => {
                     if (result.isConfirmed) {
-                        // ✅ Show single loader alert
+                        //  Show single loader alert
                         Swal.fire({
                             title: 'Processing...',
                             allowOutsideClick: false,
@@ -262,7 +262,7 @@
                                 status: status
                             },
                             success: function(res) {
-                                Swal.close(); // ✅ Hide loader
+                                Swal.close(); //  Hide loader
 
                                 if (res.success) {
                                     Swal.fire({
@@ -273,7 +273,7 @@
                                         showConfirmButton: false
                                     });
 
-                                    // ✅ Remove row after success
+                                    //  Remove row after success
                                     table.row(row).remove().draw(false);
                                     rejectTable.ajax.reload(null, false);
                                 } else {

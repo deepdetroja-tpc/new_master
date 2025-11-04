@@ -5339,7 +5339,7 @@ class MasterController extends Controller
             return;
         }
 
-        // ✅ Fetch token from config instead of env
+        // Fetch token from config instead of env
         $botToken = config("services.telegram.bots.$bot_id.token");
         if (empty($botToken)) {
             \Log::error("Telegram bot token missing for {$bot_id}");
@@ -7575,7 +7575,8 @@ class MasterController extends Controller
                     'p.tr_amount as amount',
                     'p.note',
                     'p.status',
-                    'p_tran_id'
+                    'p_tran_id',
+                    'p.user_id'
                 )
                 ->where('p.status', '=', $status)
                 ->orderBy('p.id', 'desc')
@@ -7622,7 +7623,7 @@ class MasterController extends Controller
                 //         <option value="reject">Reject</option>
                 //     </select>';
                 // })
-                ->addColumn('status_action', function ($row) use ($status) {
+                ->addColumn('status_action', function ($row) use ($status, $user) {
                     if ($status !== 'pending') {
                         return '<span class="badge bg-secondary text-white px-2 py-1">' . ucfirst($row->status) . '</span>';
                     }
@@ -7633,15 +7634,23 @@ class MasterController extends Controller
                     }
 
                     // Only show dropdown for parent/standalone
+                    $options = '
+                        <option value="pending" ' . ($row->status == 'pending' ? 'selected' : '') . '>Pending</option>
+                        <option value="success" ' . ($row->status == 'success' ? 'selected' : '') . '>Success</option>
+                    ';
+
+                    if ($user->id == $row->user_id) {
+                        $options .= '<option value="reject" ' . ($row->status == 'reject' ? 'selected' : '') . '>Reject</option>';
+                    }
+
                     return '
                     <select class="form-control form-control-sm status-dropdown"
                         data-currency="' . e($row->currency) . '"
                         data-srn="' . e($row->srn) . '"
                         data-ptran="' . e($row->p_tran_id ?? '') . '">
-                        <option value="pending" ' . ($row->status == 'pending' ? 'selected' : '') . '>Pending</option>
-                        <option value="success">Success</option>
-                        <option value="reject">Reject</option>
-                    </select>';
+                        ' . $options . '
+                    </select>
+                ';
                 })
                 ->addColumn('rowClass', function ($row) {
                     return $row->p_tran_id ? 'child-linked' : 'parent-linked';
