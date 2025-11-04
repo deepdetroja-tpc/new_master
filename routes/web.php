@@ -67,6 +67,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/get-rate', 'getCurrencyTransactions');
         Route::get('/exchange_report', 'getExchangeReport')->name('exchange.report');
         Route::get('/group_list', 'groupIndex')->name('get.groups');
+        Route::post('/get-group-parties', 'getGroupParties')->name('group.parties');
+        Route::post('/add-quick-party', 'addQuickPartyToGroup')->name('group.party.add');
         Route::get('/cron', 'getCronIndex')->name('get.cron');
         Route::post('/submit-cron-data', 'submit_cron_data')->name('submit_cron_data');
         Route::post('/submit-broadcast-data', 'submitBroadCastData')->name('submit_broadcast_data');

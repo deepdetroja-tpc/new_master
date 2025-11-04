@@ -138,6 +138,40 @@
             </div>
         </div>
     </div>
+
+    <div id="group_parties_modal" class="modal fade" role="dialog" aria-labelledby="groupPartiesLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="groupPartiesLabel">Group Parties</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="gp_group_id" value="">
+                    <div class="mb-3">
+                        <strong>Parties</strong>
+                        <div class="mt-2" id="gp_party_grid" style="display:grid;grid-template-columns:repeat(5, minmax(0, 1fr));gap:8px;"></div>
+                    </div>
+                    <hr>
+                    <form id="gp_add_form" action="{{ route('group.party.add') }}" method="post">
+                        @csrf
+                        <input type="hidden" name="group_id" id="gp_add_group_id" value="">
+                        <div class="form-group">
+                            <label for="gp_party_name">Add Party Name<span class="tx-danger">*</span></label>
+                            <input type="text" class="form-control" name="party_name" id="gp_party_name" placeholder="Enter party name" >
+                            <span class="float-left tx-danger error_text party_name_error" id="gp_party_name_error"></span>
+                        </div>
+                        <div class="modal-footer px-0">
+                            <button class="btn btn-primary" id="gp_add_btn" type="submit">Add</button>
+                            <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
     <div class="row">
         <div class="col-lg-12">
             <div class="card custom-card">
@@ -408,5 +442,67 @@
             document.getElementById('whats_party_id').value = id;
 
         };
+
+        var gpAllParties = [];
+
+        function renderGroupParties(list) {
+            const $grid = $('#gp_party_grid');
+            $grid.empty();
+            if (!list || list.length === 0) {
+                $grid.append('<div class="text-muted">No parties found</div>');
+                return;
+            }
+            list.forEach(function(item){
+                var label = $('<div>').text(item.party_name).html();
+                $grid.append('<div class="border rounded px-2 py-1" style="white-space:normal; overflow:visible; word-break:break-word;">' + label + '</div>');
+            });
+        }
+
+        function openGroupParties(groupId, groupName) {
+            $('#groupPartiesLabel').text('Group: ' + groupName);
+            $('#gp_group_id').val(groupId);
+            $('#gp_add_group_id').val(groupId);
+            $('#gp_party_name').val('');
+            $('#gp_party_name_error').text('');
+            $('#group_parties_modal').modal('show');
+            $.post("{{ route('group.parties') }}", { _token: $('meta[name="csrf-token"]').attr('content'), group_id: groupId })
+                .done(function(res){
+                    if (res.st === 'success') {
+                        gpAllParties = res.data || [];
+                        renderGroupParties(gpAllParties);
+                    } else {
+                        gpAllParties = [];
+                        renderGroupParties(gpAllParties);
+                    }
+                })
+                .fail(function(){ gpAllParties = []; renderGroupParties(gpAllParties); });
+        }
+
+        $('#gp_add_form').on('submit', function(e){
+            e.preventDefault();
+            const form = this;
+            const formData = new FormData(form);
+            $('#gp_add_btn').prop('disabled', true);
+            $.ajax({
+                type: 'POST',
+                url: $(form).attr('action'),
+                data: formData,
+                processData: false,
+                contentType: false
+            }).done(function(response){
+                if (response.st === 'success') {
+                    Swal.fire('Success!', response.msg, 'success');
+                    openGroupParties($('#gp_add_group_id').val(), $('#groupPartiesLabel').text().replace('Group: ', ''));
+                } else if (response.error) {
+                    $.each(response.error, function(prefix, val) {
+                        $('span.' + prefix + '_error').text(val).show().delay(5000).fadeOut();
+                    });
+                }
+            }).fail(function(){
+                alert('Error');
+            }).always(function(){
+                $('#gp_add_btn').prop('disabled', false);
+            });
+        });
     </script>
 @endsection
