@@ -32,29 +32,35 @@ class SendDailyPartyBalance extends Command
      */
     public function handle()
     {
+        // \Log::info("cron called--------");
+
         $cronSetting = DB::table('cron_settings')->first();
         $intervalTime = $cronSetting->interval_time ?? 5;
         $cronBalanceTime = $cronSetting->cron_balance_time;
-        // $nowTime = Carbon::now()->format('H:i');
         $nowTime = Carbon::now('Asia/Kolkata')->format('H:i');
 
         if ((int)$cronSetting->cron_enabled !== 1) {
-            // Log::info("Cron is currently disabled via cron_settings.");
             return;
         }
+
         if ($nowTime !== $cronBalanceTime) {
-            // Log::info("Current time ($nowTime) does not match cron_balance_time ({$cronBalanceTime}). Skipping.");
             return;
         }
+        // \Log::info("cron called- 2-------");
 
         $today = now()->toDateString();
         $stringtable = config('global.transction_type_list');
         $activePartyIds = collect();
 
+        // Log::info("Fetching today's transactions for tables: " . implode(', ', $stringtable));
+
+        // 🔹 Step 1: Collect all active parties from today's transactions
         foreach ($stringtable as $table) {
             $todayTxns = DB::table("transaction_$table")
                 ->whereDate('timest', $today)
                 ->get(['dr_party', 'cr_party']);
+
+            // Log::info("Found {$todayTxns->count()} transactions in transaction_$table");
 
             foreach ($todayTxns as $txn) {
                 if ($txn->dr_party) $activePartyIds->push($txn->dr_party);
@@ -63,25 +69,55 @@ class SendDailyPartyBalance extends Command
         }
 
         $activePartyIds = $activePartyIds->unique();
+        // Log::info("Total unique active parties today: {$activePartyIds->count()}");
+
         $groupParties = [];
 
-        $activePartyIds->chunk(5)->each(function ($chunk) use ($stringtable, $intervalTime, &$groupParties) {
+        // 🔹 Step 2: Prefetch all pending transactions
+        $pendingAdjustments = [];
+        $pendingRows = DB::table('pending_transactions as p')
+            ->select('p.dr_party', 'p.cr_party', 'p.tr_amount', 'p.currency', 'p.p_tran_id')
+            ->where('p.status', 'pending')
+            ->get();
+
+        foreach ($pendingRows as $p) {
+            if (strpos($p->currency, '-') !== false) {
+                [$left, $right] = explode('-', $p->currency);
+                $currencyKey = is_null($p->p_tran_id)
+                    ? strtolower(trim($left))   // For debit side (main txn)
+                    : strtolower(trim($right)); // For credit side (paired txn)
+            } else {
+                $currencyKey = strtolower(trim($p->currency));
+            }
+
+            $pendingAdjustments[$p->dr_party][$currencyKey] =
+                ($pendingAdjustments[$p->dr_party][$currencyKey] ?? 0) - (float)$p->tr_amount;
+            $pendingAdjustments[$p->cr_party][$currencyKey] =
+                ($pendingAdjustments[$p->cr_party][$currencyKey] ?? 0) + (float)$p->tr_amount;
+        }
+
+        // 🔹 Step 3: Process each party in chunks
+        $activePartyIds->chunk(5)->each(function ($chunk) use ($stringtable, $intervalTime, $pendingAdjustments, &$groupParties) {
+            // Log::info("🔹 Processing party chunk: " . implode(', ', $chunk->toArray()));
+
             foreach ($chunk as $partyId) {
                 try {
-                    Log::info("Party" . $partyId);
+                    // Log::info("➡️ Fetching party details for SRN: {$partyId}");
                     $party = DB::table('party')->where('srn', $partyId)->first();
                     if (!$party) {
-                        Log::warning("Party not found for ID: $partyId (in today's transactions)");
+                        // Log::warning("Party not found for ID: $partyId (in today's transactions)");
                         continue;
                     }
 
                     $partyData = [
                         'srn' => $party->srn,
-                        'party_name' => $party->party_name
+                        'party_name' => $party->party_name,
                     ];
 
                     $hasBalance = false;
+                    $partyBalances = [];
 
+                    // Step 4: Fetch last balance for each transaction type
                     foreach ($stringtable as $table_type) {
                         $lastTxn = DB::table("transaction_$table_type")
                             ->where(function ($query) use ($party) {
@@ -93,24 +129,31 @@ class SendDailyPartyBalance extends Command
 
                         if ($lastTxn) {
                             $balance = null;
-
                             if ($lastTxn->dr_party == $party->srn) {
                                 $balance = $lastTxn->dr_party_balance;
                             } elseif ($lastTxn->cr_party == $party->srn) {
                                 $balance = $lastTxn->cr_party_balance;
                             }
-
-                            if (!is_null($balance)) {
-                                $partyData[strtolower($table_type) . '_amount'] = $balance;
-                                if ($balance != 0) {
-                                    $hasBalance = true;
-                                }
-                            }
+                            $partyBalances[$table_type] = $balance ?? 0;
                         } else {
-                            Log::info("No last transaction found for $table_type for party {$party->srn}");
+                            $partyBalances[$table_type] = 0;
                         }
                     }
 
+                    // Step 5: Apply pending transaction adjustments
+                    foreach ($stringtable as $table_type) {
+                        $base = $partyBalances[$table_type] ?? 0;
+                        $adj = $pendingAdjustments[$party->srn][$table_type] ?? 0;
+                        $finalBalance = $base + $adj;
+
+                        $partyData[strtolower($table_type) . '_amount'] = $finalBalance;
+
+                        if ($finalBalance != 0) {
+                            $hasBalance = true;
+                        }
+                    }
+
+                    // Step 6: Generate image and send messages
                     if ($hasBalance) {
                         $imageBinary = $this->generateBalanceImageStream($partyData);
                         $filename = uniqid('balance_') . '.png';
@@ -122,25 +165,18 @@ class SendDailyPartyBalance extends Command
                         }
 
                         file_put_contents($savePath, $imageBinary);
-                        // $publicImageUrl = rtrim(env('APP_URL'), '/') . '/' . ltrim($relativePath, '/');
                         $publicImageUrl = rtrim(config('services.general.app_url'), '/') . '/' . ltrim($relativePath, '/');
 
-                        if ($party->chat_id) {
-                            if (config('services.messaging.telegram.enabled')) {
-                                // if (env('TELEGRAM_ENABLED') == 1) {
-                                $this->sendToTelegram($party->chat_id, $publicImageUrl);
-                            } else {
-                                Log::info("Telegram Service Disable");
-                            }
+                        if ($party->chat_id && config('services.messaging.telegram.enabled')) {
+                            $this->sendToTelegram($party->chat_id, $publicImageUrl);
+                        } elseif ($party->chat_id) {
+                            Log::info("Telegram Service Disabled");
                         }
 
-                        if ($party->whatsapp_chat_id) {
-                            // if (env('WHATSAPP_ENABLED') == 1) {
-                            if (config('services.messaging.whatsapp.enabled')) {
-                                $this->sendToWhatsApp($party->whatsapp_chat_id, $publicImageUrl);
-                            } else {
-                                Log::info("Whatsapp Service Disable");
-                            }
+                        if ($party->whatsapp_chat_id && config('services.messaging.whatsapp.enabled')) {
+                            $this->sendToWhatsApp($party->whatsapp_chat_id, $publicImageUrl);
+                        } elseif ($party->whatsapp_chat_id) {
+                            Log::info("WhatsApp Service Disabled");
                         }
 
                         if ($party->group_id) {
@@ -156,28 +192,181 @@ class SendDailyPartyBalance extends Command
             }
 
             sleep($intervalTime);
-            // \Log::info("Sleep completed, proceeding with group balance reports.");
         });
 
+        // 🔹 Step 7: Send group-wise balance report
         foreach ($groupParties as $groupId => $parties) {
-            Log::info("Sending group balance report for groupId: $groupId.");
-
+            // Log::info("Sending group balance report for groupId: $groupId.");
             $this->sendGroupBalanceReport($groupId, $parties, $stringtable);
         }
+
         return 0;
     }
+
+
+    // private function sendGroupBalanceReport($groupId, $parties, $stringtable)
+    // {
+    //     try {
+    //         $group = DB::table('groups')->where('id', $groupId)->first();
+    //         if (!$group) {
+    //             Log::warning("Group not found for ID: $groupId");
+    //             return;
+    //         }
+    //         $today = now()->toDateString();
+    //         $hasTodayTxn = false;
+
+    //         foreach ($stringtable as $table_type) {
+    //             $txnCount = DB::table("transaction_$table_type")
+    //                 ->whereDate('timest', $today)
+    //                 ->where(function ($q) use ($groupId) {
+    //                     $q->whereIn('dr_party', function ($sub) use ($groupId) {
+    //                         $sub->select('srn')->from('party')->where('group_id', $groupId);
+    //                     })->orWhereIn('cr_party', function ($sub) use ($groupId) {
+    //                         $sub->select('srn')->from('party')->where('group_id', $groupId);
+    //                     });
+    //                 })
+    //                 ->count();
+
+    //             if ($txnCount > 0) {
+    //                 $hasTodayTxn = true;
+    //                 break;
+    //             }
+    //         }
+
+    //         if (!$hasTodayTxn) {
+    //             Log::info("Skipped group $groupId – no transactions today.");
+    //             return;
+    //         }
+
+    //         $allPartiesInGroup = DB::table('party')
+    //             ->where('group_id', $groupId)
+    //             ->get(['srn', 'party_name']);
+
+    //         $columns = array_map('strtolower', $stringtable);
+    //         $headerRow = array_merge(['SRN', 'Party Name'], array_map(fn($c) => strtoupper($c) . ' Amount', $columns));
+    //         $rows = [];
+    //         $totals = array_fill_keys($columns, 0);
+
+    //         foreach ($allPartiesInGroup as $party) {
+    //             $row = [$party->srn, $party->party_name];
+    //             $partyData = [];
+    //             $hasBalance = false;
+
+    //             // Loop through the tables and get the balances for the parties
+    //             foreach ($stringtable as $table_type) {
+    //                 $lastTxn = DB::table("transaction_$table_type")
+    //                     ->where(function ($query) use ($party) {
+    //                         $query->where('dr_party', $party->srn)
+    //                             ->orWhere('cr_party', $party->srn);
+    //                     })
+    //                     ->orderByDesc('timest')
+    //                     ->first();
+
+    //                 // If no transaction found, set balance to 0 for that currency
+    //                 if (!$lastTxn) {
+    //                     $partyData[strtolower($table_type) . '_amount'] = 0;
+    //                 } else {
+    //                     $balance = null;
+
+    //                     if ($lastTxn->dr_party == $party->srn) {
+    //                         $balance = $lastTxn->dr_party_balance;
+    //                     } elseif ($lastTxn->cr_party == $party->srn) {
+    //                         $balance = $lastTxn->cr_party_balance;
+    //                     }
+
+    //                     // Set the balance if it's found, otherwise it remains 0
+    //                     if (!is_null($balance)) {
+    //                         $partyData[strtolower($table_type) . '_amount'] = $balance;
+    //                     } else {
+    //                         $partyData[strtolower($table_type) . '_amount'] = 0;
+    //                     }
+    //                 }
+
+    //                 // Check if this party has any non-zero balance in any currency
+    //                 if ($partyData[strtolower($table_type) . '_amount'] != 0) {
+    //                     $hasBalance = true;
+    //                 }
+    //             }
+
+    //             // Add the row only if there is a non-zero balance or force it to 0
+    //             if (!$hasBalance) {
+    //                 $rowData = [$party->srn, $party->party_name];
+    //                 foreach ($columns as $col) {
+    //                     // Set the balance to 0 if no transaction was found for this currency
+    //                     $amount = $partyData[$col . '_amount'] ?? 0;
+    //                     $rowData[] = $amount;
+    //                     $totals[$col] += $amount;
+    //                 }
+    //                 $rows[] = $rowData;
+    //             } else {
+    //                 // If there is a balance, still make sure to show it in the row
+    //                 $rowData = [$party->srn, $party->party_name];
+    //                 foreach ($columns as $col) {
+    //                     $amount = $partyData[$col . '_amount'] ?? 0;
+    //                     $rowData[] = $amount;
+    //                     $totals[$col] += $amount;
+    //                 }
+    //                 $rows[] = $rowData;
+    //             }
+    //         }
+
+    //         // $totalRow = ['Total', '']; 
+    //         // foreach ($columns as $col) {
+    //         //     $totalRow[] = $totals[$col];
+    //         // }
+    //         // $rows[] = $totalRow;
+
+    //         // Generate image
+
+    //         $imageBinary = $this->generateGroupBalanceImageStream($group, $headerRow, $rows);
+    //         $filename = uniqid('group_balance_') . '.png';
+    //         $relativePath = 'assets/upload/balance/images/' . $filename;
+    //         $savePath = public_path($relativePath);
+
+    //         if (!file_exists(dirname($savePath))) {
+    //             mkdir(dirname($savePath), 0775, true);
+    //         }
+    //         file_put_contents($savePath, $imageBinary);
+
+    //         // $publicImageUrl = rtrim(env('APP_URL'), '/') . '/' . ltrim($relativePath, '/');
+    //         $publicImageUrl = rtrim(config('services.general.app_url'), '/') . '/' . ltrim($relativePath, '/');
+
+
+    //         if ($group->chat_id) {
+    //             // if (env('TELEGRAM_ENABLED') == 1) {
+    //             if (config('services.messaging.telegram.enabled')) {
+    //                 $this->sendToTelegram($group->chat_id, $publicImageUrl);
+    //             } else {
+    //                 Log::info("Telegram Service Disable");
+    //             }
+    //         }
+
+    //         if ($group->whatsapp_chat_id) {
+    //             // if (env('WHATSAPP_ENABLED') == 1) {
+    //             if (config('services.messaging.whatsapp.enabled')) {
+    //                 $this->sendToWhatsApp($group->whatsapp_chat_id, $publicImageUrl);
+    //             } else {
+    //                 Log::info("Whatsapp Service Disable");
+    //             }
+    //         }
+    //     } catch (\Throwable $e) {
+    //         Log::error("Group Balance Send Error: " . $e->getMessage());
+    //     }
+    // }
 
     private function sendGroupBalanceReport($groupId, $parties, $stringtable)
     {
         try {
             $group = DB::table('groups')->where('id', $groupId)->first();
             if (!$group) {
-                Log::warning("Group not found for ID: $groupId");
+                // Log::warning("Group not found for ID: $groupId");
                 return;
             }
+
             $today = now()->toDateString();
             $hasTodayTxn = false;
 
+            // 🔹 Step 1: Check if this group has any transactions today
             foreach ($stringtable as $table_type) {
                 $txnCount = DB::table("transaction_$table_type")
                     ->whereDate('timest', $today)
@@ -197,10 +386,11 @@ class SendDailyPartyBalance extends Command
             }
 
             if (!$hasTodayTxn) {
-                Log::info("Skipped group $groupId – no transactions today.");
+                // Log::info("Skipped group $groupId – no transactions today.");
                 return;
             }
 
+            // 🔹 Step 2: Get all parties in the group
             $allPartiesInGroup = DB::table('party')
                 ->where('group_id', $groupId)
                 ->get(['srn', 'party_name']);
@@ -210,12 +400,35 @@ class SendDailyPartyBalance extends Command
             $rows = [];
             $totals = array_fill_keys($columns, 0);
 
+            // 🔹 Step 3: Fetch all pending transactions and calculate adjustments
+            $pendingAdjustments = [];
+            $pendingRows = DB::table('pending_transactions as p')
+                ->select('p.dr_party', 'p.cr_party', 'p.tr_amount', 'p.currency', 'p.p_tran_id')
+                ->where('p.status', 'pending')
+                ->get();
+
+            foreach ($pendingRows as $p) {
+                // Handle composite currency formats like USD-INR or INR-USD
+                if (strpos($p->currency, '-') !== false) {
+                    [$left, $right] = explode('-', $p->currency);
+                    $currencyKey = is_null($p->p_tran_id)
+                        ? strtolower(trim($left))
+                        : strtolower(trim($right));
+                } else {
+                    $currencyKey = strtolower(trim($p->currency));
+                }
+
+                $pendingAdjustments[$p->dr_party][$currencyKey] =
+                    ($pendingAdjustments[$p->dr_party][$currencyKey] ?? 0) - (float)$p->tr_amount;
+                $pendingAdjustments[$p->cr_party][$currencyKey] =
+                    ($pendingAdjustments[$p->cr_party][$currencyKey] ?? 0) + (float)$p->tr_amount;
+            }
+
+            // 🔹 Step 4: Build balances for each party in the group
             foreach ($allPartiesInGroup as $party) {
-                $row = [$party->srn, $party->party_name];
                 $partyData = [];
                 $hasBalance = false;
 
-                // Loop through the tables and get the balances for the parties
                 foreach ($stringtable as $table_type) {
                     $lastTxn = DB::table("transaction_$table_type")
                         ->where(function ($query) use ($party) {
@@ -225,62 +438,37 @@ class SendDailyPartyBalance extends Command
                         ->orderByDesc('timest')
                         ->first();
 
-                    // If no transaction found, set balance to 0 for that currency
-                    if (!$lastTxn) {
-                        $partyData[strtolower($table_type) . '_amount'] = 0;
-                    } else {
-                        $balance = null;
-
+                    // Base balance from last transaction
+                    $base = 0;
+                    if ($lastTxn) {
                         if ($lastTxn->dr_party == $party->srn) {
-                            $balance = $lastTxn->dr_party_balance;
+                            $base = $lastTxn->dr_party_balance;
                         } elseif ($lastTxn->cr_party == $party->srn) {
-                            $balance = $lastTxn->cr_party_balance;
-                        }
-
-                        // Set the balance if it's found, otherwise it remains 0
-                        if (!is_null($balance)) {
-                            $partyData[strtolower($table_type) . '_amount'] = $balance;
-                        } else {
-                            $partyData[strtolower($table_type) . '_amount'] = 0;
+                            $base = $lastTxn->cr_party_balance;
                         }
                     }
 
-                    // Check if this party has any non-zero balance in any currency
-                    if ($partyData[strtolower($table_type) . '_amount'] != 0) {
+                    // Apply pending adjustment (if any)
+                    $adj = $pendingAdjustments[$party->srn][$table_type] ?? 0;
+                    $finalBalance = $base + $adj;
+                    $partyData[strtolower($table_type) . '_amount'] = $finalBalance;
+
+                    if ($finalBalance != 0) {
                         $hasBalance = true;
                     }
                 }
 
-                // Add the row only if there is a non-zero balance or force it to 0
-                if (!$hasBalance) {
-                    $rowData = [$party->srn, $party->party_name];
-                    foreach ($columns as $col) {
-                        // Set the balance to 0 if no transaction was found for this currency
-                        $amount = $partyData[$col . '_amount'] ?? 0;
-                        $rowData[] = $amount;
-                        $totals[$col] += $amount;
-                    }
-                    $rows[] = $rowData;
-                } else {
-                    // If there is a balance, still make sure to show it in the row
-                    $rowData = [$party->srn, $party->party_name];
-                    foreach ($columns as $col) {
-                        $amount = $partyData[$col . '_amount'] ?? 0;
-                        $rowData[] = $amount;
-                        $totals[$col] += $amount;
-                    }
-                    $rows[] = $rowData;
+                // Add to image table rows
+                $rowData = [$party->srn, $party->party_name];
+                foreach ($columns as $col) {
+                    $amount = $partyData[$col . '_amount'] ?? 0;
+                    $rowData[] = $amount;
+                    $totals[$col] += $amount;
                 }
+                $rows[] = $rowData;
             }
 
-            // $totalRow = ['Total', '']; 
-            // foreach ($columns as $col) {
-            //     $totalRow[] = $totals[$col];
-            // }
-            // $rows[] = $totalRow;
-
-            // Generate image
-
+            // 🔹 Step 5: Generate and send group balance image
             $imageBinary = $this->generateGroupBalanceImageStream($group, $headerRow, $rows);
             $filename = uniqid('group_balance_') . '.png';
             $relativePath = 'assets/upload/balance/images/' . $filename;
@@ -289,33 +477,27 @@ class SendDailyPartyBalance extends Command
             if (!file_exists(dirname($savePath))) {
                 mkdir(dirname($savePath), 0775, true);
             }
-            file_put_contents($savePath, $imageBinary);
 
-            // $publicImageUrl = rtrim(env('APP_URL'), '/') . '/' . ltrim($relativePath, '/');
+            file_put_contents($savePath, $imageBinary);
             $publicImageUrl = rtrim(config('services.general.app_url'), '/') . '/' . ltrim($relativePath, '/');
 
-
-            if ($group->chat_id) {
-                // if (env('TELEGRAM_ENABLED') == 1) {
-                if (config('services.messaging.telegram.enabled')) {
-                    $this->sendToTelegram($group->chat_id, $publicImageUrl);
-                } else {
-                    Log::info("Telegram Service Disable");
-                }
+            // Send via Telegram / WhatsApp if enabled
+            if ($group->chat_id && config('services.messaging.telegram.enabled')) {
+                $this->sendToTelegram($group->chat_id, $publicImageUrl);
+            } elseif ($group->chat_id) {
+                Log::info("Telegram Service Disabled");
             }
 
-            if ($group->whatsapp_chat_id) {
-                // if (env('WHATSAPP_ENABLED') == 1) {
-                if (config('services.messaging.whatsapp.enabled')) {
-                    $this->sendToWhatsApp($group->whatsapp_chat_id, $publicImageUrl);
-                } else {
-                    Log::info("Whatsapp Service Disable");
-                }
+            if ($group->whatsapp_chat_id && config('services.messaging.whatsapp.enabled')) {
+                $this->sendToWhatsApp($group->whatsapp_chat_id, $publicImageUrl);
+            } elseif ($group->whatsapp_chat_id) {
+                Log::info("WhatsApp Service Disabled");
             }
         } catch (\Throwable $e) {
             Log::error("Group Balance Send Error: " . $e->getMessage());
         }
     }
+
 
 
     private function generateGroupBalanceImageStream($group, $headerRow, $rows)
@@ -673,6 +855,26 @@ class SendDailyPartyBalance extends Command
                 // $dynamicApiKey = env("WHATSAPP_API_KEY_{$suffix}", $dynamicApiKey);
                 $dynamicInstanceId = config("services.whatsapp.api_instance_{$suffix}.instance_id_{$suffix}", $dynamicInstanceId);
                 $dynamicApiKey = config("services.whatsapp.api_instance_{$suffix}.api_key_{$suffix}", $dynamicApiKey);
+
+                if (empty($dynamicInstanceId) || empty($dynamicApiKey)) {
+                    // Log::warning("⚠️ [Webhook] Missing config for account {$suffix}, searching for available fallback...");
+
+                    $whatsappConfigs = config('services.whatsapp', []);
+                    foreach ($whatsappConfigs as $key => $instance) {
+                        $idKey = array_key_first($instance);
+                        $apiKey = str_replace('instance_id', 'api_key', $idKey);
+
+                        $candidateId = $instance[$idKey] ?? null;
+                        $candidateKey = $instance[$apiKey] ?? null;
+
+                        if (!empty($candidateId) && !empty($candidateKey)) {
+                            $dynamicInstanceId = $candidateId;
+                            $dynamicApiKey = $candidateKey;
+                            Log::info("✅ [Webhook] Fallback found → using {$key}");
+                            break;
+                        }
+                    }
+                }
             }
         }
 
