@@ -106,6 +106,7 @@
                                 <thead>
                                     <tr>
                                         <th>Sr</th>
+                                        <th>User Name</th>
                                         <th>Currency</th>
                                         <th>Date/Time</th>
                                         <th>DR Party</th>
@@ -200,6 +201,10 @@
                 columns: [{
                         data: 'srn',
                         name: 'srn'
+                    },
+                    {
+                        data: 'user_name',
+                        name: 'user_name'
                     },
                     {
                         data: 'currency',
