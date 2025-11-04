@@ -1524,8 +1524,19 @@ class MasterController extends Controller
         if ($request->dr_party) $pendingQuery->where('p.dr_party', $request->dr_party);
         if ($request->cr_party) $pendingQuery->where('p.cr_party', $request->cr_party);
         if ($request->user) $pendingQuery->where('p.user_id', $request->user);
-        if ($request->type) $pendingQuery->where('p.currency', strtoupper($request->type));
-
+        // if ($request->type) $pendingQuery->where('p.currency', strtoupper($request->type));
+        if ($request->type) {
+            $currency = strtoupper($request->type);
+            $pendingQuery->where(function ($q) use ($currency) {
+                $q->where(function ($sub) use ($currency) {
+                    $sub->whereNull('p.p_tran_id')
+                        ->whereRaw("SUBSTRING_INDEX(p.currency, '-', 1) = ?", [$currency]);
+                })->orWhere(function ($sub) use ($currency) {
+                    $sub->whereNotNull('p.p_tran_id')
+                        ->whereRaw("SUBSTRING_INDEX(p.currency, '-', -1) = ?", [$currency]);
+                });
+            });
+        }
         // ---------- Fetch based on status ----------
         $confirmedData = collect();
         $pendingData = collect();
@@ -7680,6 +7691,10 @@ class MasterController extends Controller
                 // })
                 ->addColumn('status_action', function ($row) use ($status, $user) {
                     if ($status !== 'pending') return ''; // hide dropdown for reject/success
+
+                    if (!empty($row->p_tran_id)) {
+                        return '';
+                    }
 
                     if ($row->user_id !== $user->id && $user->type != 1) {
                         return '-';
