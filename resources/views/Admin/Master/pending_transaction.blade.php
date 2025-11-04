@@ -175,12 +175,12 @@
                 rowCallback: function(row, data) {
                     $(row).addClass(data.rowClass);
                 },
-                initComplete: function() {
-                    // Hide "Status" column if user type ≠ 1
-                    if (USER_TYPE !== 1) {
-                        table.column(6).visible(false);
-                    }
-                }
+                // initComplete: function() {
+                //     // Hide "Status" column if user type ≠ 1
+                //     if (USER_TYPE !== 1) {
+                //         table.column(6).visible(false);
+                //     }
+                // }
             });
 
             var rejectTable = $('#reject-transactions-table').DataTable({
