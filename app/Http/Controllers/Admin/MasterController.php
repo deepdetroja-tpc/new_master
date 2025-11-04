@@ -7577,7 +7577,8 @@ class MasterController extends Controller
                     'p.status',
                     'p_tran_id',
                     'p.user_id',
-                    'u.type'
+                    'u.type',
+                    'u.user_name'
                 )
                 ->where('p.status', '=', $status)
                 ->orderBy('p.id', 'desc')
