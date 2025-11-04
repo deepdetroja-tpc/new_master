@@ -1710,11 +1710,22 @@ class MasterController extends Controller
                     'p.timest as pending_timest'
                 )
                 ->where('p.status', 'pending')
-                ->where('p.currency', strtoupper($req->type))
                 ->where(function ($q) use ($partyId) {
                     $q->where('p.dr_party', $partyId)->orWhere('p.cr_party', $partyId);
                 });
 
+            if (!empty($req->type)) {
+                $currency = strtoupper($req->type);
+                $pendingQuery->where(function ($q) use ($currency) {
+                    $q->where(function ($sub) use ($currency) {
+                        $sub->whereNull('p.p_tran_id')
+                            ->whereRaw("SUBSTRING_INDEX(p.currency, '-', 1) = ?", [$currency]);
+                    })->orWhere(function ($sub) use ($currency) {
+                        $sub->whereNotNull('p.p_tran_id')
+                            ->whereRaw("SUBSTRING_INDEX(p.currency, '-', -1) = ?", [$currency]);
+                    });
+                });
+            }
             $pendingRows = collect();
             $pendingRaw = $pendingQuery->orderByDesc('p.id')->get();
             foreach ($pendingRaw as $p) {
@@ -2309,10 +2320,19 @@ class MasterController extends Controller
                                 ->join('users as u', 'u.id', '=', 'p.user_id')
                                 ->select('p.id as srn', 'u.user_name', 'p.tr_amount as amount', 'p.note', 'p.dr_party as dr_party_id', 'p.cr_party as cr_party_id')
                                 ->where('p.status', 'pending')
-                                ->where('p.currency', strtoupper($type))
                                 ->where(function ($q) use ($req) {
                                     $q->where('p.dr_party', $req->party)->orWhere('p.cr_party', $req->party);
                                 });
+                            $currency = strtoupper($type);
+                            $pendingQuery->where(function ($q) use ($currency) {
+                                $q->where(function ($sub) use ($currency) {
+                                    $sub->whereNull('p.p_tran_id')
+                                        ->whereRaw("SUBSTRING_INDEX(p.currency, '-', 1) = ?", [$currency]);
+                                })->orWhere(function ($sub) use ($currency) {
+                                    $sub->whereNotNull('p.p_tran_id')
+                                        ->whereRaw("SUBSTRING_INDEX(p.currency, '-', -1) = ?", [$currency]);
+                                });
+                            });
 
                             $pendingRows = $pendingQuery->orderByDesc('p.id')->get();
                             foreach ($pendingRows as $p) {
@@ -2520,11 +2540,22 @@ class MasterController extends Controller
                     'p.map as pending_table_map'
                 )
                 ->where('p.status', 'pending')
-                ->where('p.currency', strtoupper($type))
+                // ->where('p.currency', strtoupper($type))
                 ->where(function ($q) use ($req) {
                     $q->where('p.dr_party', $req->party)
                         ->orWhere('p.cr_party', $req->party);
                 });
+
+            $currency = strtoupper($type);
+            $pendingQuery->where(function ($q) use ($currency) {
+                $q->where(function ($sub) use ($currency) {
+                    $sub->whereNull('p.p_tran_id')
+                        ->whereRaw("SUBSTRING_INDEX(p.currency, '-', 1) = ?", [$currency]);
+                })->orWhere(function ($sub) use ($currency) {
+                    $sub->whereNotNull('p.p_tran_id')
+                        ->whereRaw("SUBSTRING_INDEX(p.currency, '-', -1) = ?", [$currency]);
+                });
+            });
 
             $pendingRows = $pendingQuery->orderByDesc('p.id')->get();
 
@@ -2589,19 +2620,45 @@ class MasterController extends Controller
             }
         }
 
-        $mergedArray = [];
+        $types = config('global.transction_type_list');
+        $mergedMap = [];
+        $unmatched = [];
         foreach ($closing_bal as $item) {
             $matchId = $item['match_id'] ?? '';
             if (empty($matchId)) {
-                $mergedArray[] = $item;
+                $unmatched[] = $item;
+                continue;
+            }
+            if (!isset($mergedMap[$matchId])) {
+                $mergedMap[$matchId] = $item;
             } else {
-                $mergedArray[$matchId] = $item;
+                $existing = $mergedMap[$matchId];
+                foreach ($types as $t) {
+                    foreach (['debit', 'credit', 'cbalance'] as $suf) {
+                        $key = $t . '_' . $suf;
+                        $currVal = $item[$key] ?? ' ';
+                        $prevVal = $existing[$key] ?? ' ';
+                        if (($prevVal === ' ' || $prevVal === '' || $prevVal === null) && ($currVal !== ' ' && $currVal !== '' && $currVal !== null)) {
+                            $existing[$key] = $currVal;
+                        }
+                    }
+                }
+                if (strtotime($item['date']) > strtotime($existing['date'])) {
+                    $existing['date'] = $item['date'];
+                }
+                foreach (['note', 'long_note', 'attachment'] as $metaKey) {
+                    if (empty($existing[$metaKey]) && !empty($item[$metaKey])) {
+                        $existing[$metaKey] = $item[$metaKey];
+                    }
+                }
+                $mergedMap[$matchId] = $existing;
             }
         }
+
+        $mergedArray = array_values(array_merge(array_values($mergedMap), $unmatched));
         usort($mergedArray, function ($a, $b) {
             return strtotime($b['date']) - strtotime($a['date']);
         });
-        $mergedArray = array_values($mergedArray);
 
         if ($excel) {
             return $mergedArray;
@@ -2695,10 +2752,22 @@ class MasterController extends Controller
                     'p.timest as pending_timest'
                 )
                 ->where('p.status', 'pending')
-                ->where('p.currency', strtoupper($req->type))
+                // ->where('p.currency', strtoupper($req->type))
                 ->where(function ($q) use ($partyId) {
                     $q->where('p.dr_party', $partyId)->orWhere('p.cr_party', $partyId);
                 });
+            if (!empty($req->type)) {
+                $currency = strtoupper($req->type);
+                $pendingQuery->where(function ($q) use ($currency) {
+                    $q->where(function ($sub) use ($currency) {
+                        $sub->whereNull('p.p_tran_id')
+                            ->whereRaw("SUBSTRING_INDEX(p.currency, '-', 1) = ?", [$currency]);
+                    })->orWhere(function ($sub) use ($currency) {
+                        $sub->whereNotNull('p.p_tran_id')
+                            ->whereRaw("SUBSTRING_INDEX(p.currency, '-', -1) = ?", [$currency]);
+                    });
+                });
+            }
 
             $pendingRows = collect();
             $pendingRaw = $pendingQuery->orderByDesc('p.id')->get();
@@ -2859,10 +2928,19 @@ class MasterController extends Controller
                         ->join('users as u', 'u.id', '=', 'p.user_id')
                         ->select('p.id as srn', 'u.user_name', 'p.tr_amount as amount', 'p.note', 'p.dr_party as dr_party_id', 'p.cr_party as cr_party_id')
                         ->where('p.status', 'pending')
-                        ->where('p.currency', strtoupper($type))
                         ->where(function ($q) use ($req) {
                             $q->where('p.dr_party', $req->party)->orWhere('p.cr_party', $req->party);
                         });
+                    $currency = strtoupper($type);
+                    $pendingQuery->where(function ($q) use ($currency) {
+                        $q->where(function ($sub) use ($currency) {
+                            $sub->whereNull('p.p_tran_id')
+                                ->whereRaw("SUBSTRING_INDEX(p.currency, '-', 1) = ?", [$currency]);
+                        })->orWhere(function ($sub) use ($currency) {
+                            $sub->whereNotNull('p.p_tran_id')
+                                ->whereRaw("SUBSTRING_INDEX(p.currency, '-', -1) = ?", [$currency]);
+                        });
+                    });
 
                     $pendingRows = $pendingQuery->orderByDesc('p.id')->get();
                     foreach ($pendingRows as $p) {
