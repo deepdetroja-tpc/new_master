@@ -225,6 +225,10 @@ class MasterController extends Controller
                 ->select('p.id', 'u.user_name', 'p.group_name', 'p.chat_id', 'p.whatsapp_chat_id',)
                 ->get();
             return Datatables::of($data)
+                ->editColumn('group_name', function ($row) {
+                    $safeGroupName = e($row->group_name);
+                    return '<a href="javascript:void(0)" onclick="openGroupParties(' . $row->id . ', \'' . $safeGroupName . '\')">' . $safeGroupName . '</a>';
+                })
                 ->editColumn('chat_id', function ($row) {
                     if ($row->chat_id) {
                         return $row->chat_id;
@@ -238,7 +242,7 @@ class MasterController extends Controller
                     return '<button class="btn btn-sm btn-primary add-chat-btn"onclick="addWhatsAppChatId(' . $row->id . ')">Add</button>';
                 })
                 ->addIndexColumn()
-                ->rawColumns(['chat_id', 'whatsapp_chat_id'])
+                ->rawColumns(['group_name', 'chat_id', 'whatsapp_chat_id'])
                 ->make(true);
         }
         $data['title'] = 'group_list';
@@ -719,6 +723,55 @@ class MasterController extends Controller
                 return response()->json(['st' => 'success', 'msg' => 'Failed to add',]);
             }
         }
+    }
+
+    public function getGroupParties(Request $request)
+    {
+        $request->validate([
+            'group_id' => 'required|integer'
+        ]);
+
+        $groupId = (int) $request->input('group_id');
+        $parties = DB::table('party')
+            ->select('srn', 'party_name')
+            ->where('group_id', $groupId)
+            ->get();
+
+        return response()->json(['st' => 'success', 'data' => $parties]);
+    }
+
+    public function addQuickPartyToGroup(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'group_id' => 'required|integer',
+            'party_name' => 'required|string'
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['error' => $validator->errors()->toArray()]);
+        }
+
+        $party_builder = DB::table('party');
+        $party_builder->select('ac_number');
+        $party_builder->orderBy('srn', 'DESC');
+        $party_ac_number = $party_builder->first();
+
+        $ac_number = empty($party_ac_number) ? 100 : ($party_ac_number->ac_number + 1);
+
+        $data = [
+            'timest' => date('Y-m-d H:i:s'),
+            'user_id' => Auth::User()->id,
+            'party_name' => $request->party_name,
+            'ac_number' => $ac_number,
+            'details' => $request->input('party_details', ''),
+            'group_id' => (int) $request->group_id,
+        ];
+
+        $insert = DB::table('party')->insert($data);
+        if ($insert) {
+            return response()->json(['st' => 'success', 'msg' => 'Party Added']);
+        }
+        return response()->json(['st' => 'error', 'msg' => 'Failed to add']);
     }
 
     public function transaction(Request $request, $type)
