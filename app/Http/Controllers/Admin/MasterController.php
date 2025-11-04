@@ -2135,19 +2135,19 @@ class MasterController extends Controller
                 }
 
                 if ($from_pendingTransaction->id && $to_pendingTransaction->id) {
-                $chatId = DB::table('party')->where('srn', $req->party)->value('chat_id');
-                $bookName = $_ENV['BOOK_NAME'];
-                $message = "*Sell {$req->from_currency} & Buy {$req->to_currency} : $bookName
-Srn: {$receipt['from_srn']}   {$receipt['date']}
-Party: {$receipt['party']}  Amount = {$receipt['from_amount']}
-Notes: {$receipt['note']}
-User: {$receipt['user']}
+                    $chatId = DB::table('party')->where('srn', $req->party)->value('chat_id');
+                    //                 $bookName = config('services.general.book_name');
+                    //                 $message = "*Sell {$req->from_currency} & Buy {$req->to_currency} : $bookName
+                    // Srn: {$receipt['from_srn']}   {$receipt['date']}
+                    // Party: {$receipt['party']}  Amount = {$receipt['from_amount']}
+                    // Notes: {$receipt['note']}
+                    // User: {$receipt['user']}
 
-Sell {$req->to_currency} & Buy {$req->from_currency} : $bookName
-Srn: {$receipt['to_srn']}   {$receipt['date']}
-Party: {$receipt['party']}  Amount = {$receipt['amount']}
-Notes: {$receipt['note']}
-User: {$receipt['user']} *";
+                    // Sell {$req->to_currency} & Buy {$req->from_currency} : $bookName
+                    // Srn: {$receipt['to_srn']}   {$receipt['date']}
+                    // Party: {$receipt['party']}  Amount = {$receipt['amount']}
+                    // Notes: {$receipt['note']}
+                    // User: {$receipt['user']} *";
 
 
                     // if (env('TELEGRAM_ENABLED') == 1) {
@@ -7967,7 +7967,7 @@ User: {$receipt['user']} *";
 
                     if ($from_insert && $to_insert) {
                         $chatId = DB::table('party')->where('srn', $pending->dr_party)->value('chat_id');
-                        $bookName = $_ENV['BOOK_NAME'];
+                        $bookName = config('services.general.book_name');
                         $message = "*Sell {$from_currency} & Buy {$to_currency} : $bookName
 Srn: {$receipt['from_srn']}   {$receipt['date']}
 Party: {$receipt['party']}  Amount = {$receipt['from_amount']}
