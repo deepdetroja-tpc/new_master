@@ -2517,14 +2517,14 @@ class MasterController extends Controller
                         $currencyData = DB::table($currencyTable)->where('map', "{$type}_{$map_srn}")->first();
 
                         if ($currencyData) {
-                            if ($data->cr_party == $req->party) {
-                                $result[$curtable . '_debit']    = $currencyData->amount;
-                                $result[$curtable . '_credit']   = '-';
-                                $result[$curtable . '_cbalance'] = $currencyData->dr_party_balance;
-                            } else {
+                            if ($currencyData->cr_party == $req->party) {
                                 $result[$curtable . '_debit']    = '-';
                                 $result[$curtable . '_credit']   = $currencyData->amount;
                                 $result[$curtable . '_cbalance'] = $currencyData->cr_party_balance;
+                            } else {
+                                $result[$curtable . '_debit']    = $currencyData->amount;
+                                $result[$curtable . '_credit']   = '-';
+                                $result[$curtable . '_cbalance'] = $currencyData->dr_party_balance;
                             }
                         }
                     }
