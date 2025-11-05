@@ -54,6 +54,12 @@ trait DatabaseSetupTrait
             'p_tran_id',
             "`p_tran_id` VARCHAR(50) NULL AFTER `map`"
         );
+
+        $this->addOrModifyColumn(
+            'pending_transactions',
+            'tran_type',
+            "`tran_type` VARCHAR(100) NULL AFTER `p_tran_id`"
+        );
     }
 
 

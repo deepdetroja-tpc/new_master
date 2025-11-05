@@ -31,6 +31,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\EmailAddedConfirmation;
 use App\Models\PendingTransaction;
+use App\Models\User;
 use Illuminate\Support\Facades\Crypt;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -2174,6 +2175,7 @@ class MasterController extends Controller
                         'actual_rate' => $ConversionInfo['actual_rate'],
                         'map' =>  $req->to_currency . '_' . $MapId,
                         'info' => $ConversionInfo['info'],
+                        'tran_type' => "exchange"
                     ]);
 
                     $to_pendingTransaction = PendingTransaction::create([
@@ -2189,6 +2191,7 @@ class MasterController extends Controller
                         'map' =>  $req->from_currency . '_' . $MapId,
                         'p_tran_id' => $from_pendingTransaction->id,
                         'info' => $ConversionInfo['info'],
+                        'tran_type' => "exchange"
                     ]);
 
                     // DB::table($table)
@@ -8037,7 +8040,8 @@ class MasterController extends Controller
     public function finalizeExchange(PendingTransaction $pending, PendingTransaction $linked)
     {
         try {
-            $get_exch = $this->utils->getExchParty(Auth::User()->user_name);
+            $user = User::where('id', $pending->user_id)->first();
+            $get_exch = $this->utils->getExchParty($user->user_name);
             if (!empty($get_exch)) {
                 $f_currency = $pending->currency;
 
