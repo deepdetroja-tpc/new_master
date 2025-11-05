@@ -3968,17 +3968,63 @@ class MasterController extends Controller
                 return response()->json(['status' => $error ? 'error_handled' : 'txn_data_sent'], 200);
             }
             //ex. inr,101,103,399,test
+            // if (str_contains($message, ',')) {
+            //     $parts5 = array_map('trim', explode(',', $message));
+            //     if (count($parts5) !== 5 || in_array('', $parts5, true)) {
+            //         if ($fromId == $chatId) {
+            //             $missingParts = ["Invalid format.\nUse exactly: INR(currency),101(debit),103(credit),1000(amount),Hello(note)"];
+            //             $this->dispatchAsync(fn() => $this->processWebhookData($data, $missingParts, $bot_id), 'processWebhookDataErrorHandling');
+            //             return response()->json(['status' => 'invalid_5_parts'], 200);
+            //         }
+            //     }
+
+            //     $currency = strtoupper($parts5[0]);
+            //     if (!in_array($currency, $supportedCurrencies, true)) {
+            //         $errorMessage = "Unsupported currency '$currency'. Supported: " . implode(', ', $supportedCurrencies);
+            //         $this->dispatchAsync(
+            //             fn() => $this->processWebhookData($data, [$errorMessage], $bot_id),
+            //             'processWebhookDataErrorHandling'
+            //         );
+            //         return response()->json(['status' => 'invalid_currency'], 200);
+            //     }
+
+            //     // $message = implode(',', array_map('strtolower', $parts5));
+            //     // $data['message']['text'] = $message;
+
+            //     $message = implode(',', array_map('strtolower', $parts5));
+
+            //     if (isset($data['message'])) {
+            //         $data['message']['text'] = $message;
+            //     } elseif (isset($data['business_message'])) {
+            //         $data['business_message']['text'] = $message;
+            //     }
+            //     $this->dispatchAsync(
+            //         fn() => $this->processWebhookData($data, [], $bot_id),
+            //         'processWebhookData'
+            //     );
+            // }
+
             if (str_contains($message, ',')) {
                 $parts5 = array_map('trim', explode(',', $message));
+
                 if (count($parts5) !== 5 || in_array('', $parts5, true)) {
                     if ($fromId == $chatId) {
-                        $missingParts = ["Invalid format.\nUse exactly: INR(currency),101(debit),103(credit),1000(amount),Hello(note)"];
-                        $this->dispatchAsync(fn() => $this->processWebhookData($data, $missingParts, $bot_id), 'processWebhookDataErrorHandling');
+                        $missingParts = [
+                            "Invalid format.\nUse exactly: INR(currency),101(debit),103(credit),1000(amount),Hello(note)"
+                        ];
+                        $this->dispatchAsync(
+                            fn() => $this->processWebhookData($data, $missingParts, $bot_id),
+                            'processWebhookDataErrorHandling'
+                        );
                         return response()->json(['status' => 'invalid_5_parts'], 200);
                     }
                 }
 
                 $currency = strtoupper($parts5[0]);
+                if (!preg_match('/^[A-Z]{3}$/', $currency)) {
+                    return response()->json(['status' => 'ignored_non_currency'], 200);
+                }
+
                 if (!in_array($currency, $supportedCurrencies, true)) {
                     $errorMessage = "Unsupported currency '$currency'. Supported: " . implode(', ', $supportedCurrencies);
                     $this->dispatchAsync(
@@ -3988,9 +4034,6 @@ class MasterController extends Controller
                     return response()->json(['status' => 'invalid_currency'], 200);
                 }
 
-                // $message = implode(',', array_map('strtolower', $parts5));
-                // $data['message']['text'] = $message;
-
                 $message = implode(',', array_map('strtolower', $parts5));
 
                 if (isset($data['message'])) {
@@ -3998,10 +4041,13 @@ class MasterController extends Controller
                 } elseif (isset($data['business_message'])) {
                     $data['business_message']['text'] = $message;
                 }
+
                 $this->dispatchAsync(
                     fn() => $this->processWebhookData($data, [], $bot_id),
                     'processWebhookData'
                 );
+
+                return response()->json(['status' => 'processed'], 200);
             }
         } catch (\Throwable $e) {
             \Log::error('Exception in handleWebhook:', ['message' => $e->getMessage()]);
