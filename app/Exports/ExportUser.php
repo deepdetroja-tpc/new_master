@@ -52,11 +52,18 @@ class ExportUser implements FromCollection, WithHeadings
 
         $pendingTransactions = DB::table('pending_transactions')
             ->where('status', 'pending')
-            ->select('dr_party', 'cr_party', 'tr_amount', 'currency')
+            ->select('dr_party', 'cr_party', 'tr_amount', 'currency', 'p_tran_id')
             ->get();
 
         foreach ($pendingTransactions as $pending) {
-            $currency = strtolower($pending->currency);
+            if (strpos($pending->currency, '-') !== false) {
+                [$left, $right] = explode('-', $pending->currency);
+                $currency = is_null($pending->p_tran_id)
+                    ? strtolower(trim($left))
+                    : strtolower(trim($right));
+            } else {
+                $currency = strtolower(trim($pending->currency));
+            }
             $dr_party = $pending->dr_party;
             $cr_party = $pending->cr_party;
             $amount = $pending->tr_amount;

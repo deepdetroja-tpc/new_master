@@ -1858,11 +1858,18 @@ class MasterController extends Controller
 
             $pendingAdjustments = [];
             $pendingRows = DB::table('pending_transactions as p')
-                ->select('p.dr_party', 'p.cr_party', 'p.tr_amount', 'p.currency')
+                ->select('p.dr_party', 'p.cr_party', 'p.tr_amount', 'p.currency', 'p.p_tran_id')
                 ->where('p.status', 'pending')
                 ->get();
             foreach ($pendingRows as $p) {
-                $currencyKey = strtolower($p->currency);
+                if (strpos($p->currency, '-') !== false) {
+                    [$left, $right] = explode('-', $p->currency);
+                    $currencyKey = is_null($p->p_tran_id)
+                        ? strtolower(trim($left))
+                        : strtolower(trim($right));
+                } else {
+                    $currencyKey = strtolower(trim($p->currency));
+                }
                 $pendingAdjustments[$p->dr_party][$currencyKey] = ($pendingAdjustments[$p->dr_party][$currencyKey] ?? 0) - (float)$p->tr_amount;
                 $pendingAdjustments[$p->cr_party][$currencyKey] = ($pendingAdjustments[$p->cr_party][$currencyKey] ?? 0) + (float)$p->tr_amount;
             }
