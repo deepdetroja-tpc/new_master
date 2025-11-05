@@ -329,6 +329,8 @@
                         $("#<?php echo $type; ?>_partybal").html(response.data
                             .<?php echo $type; ?>_partybal);
                         var amount_type = response.data.<?php echo $type; ?>_partybal;
+                        console.log("amount_type", amount_type);
+                        
                         if (amount_type < 0) {
                             $('#<?php echo $type; ?>_partybal').css(redstyle);
                         }
