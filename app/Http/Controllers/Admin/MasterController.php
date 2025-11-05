@@ -3165,6 +3165,7 @@ class MasterController extends Controller
                 $data->select('p.srn', 'u.user_name', 'p.party_name', 'p.ac_number', 'p.details');
                 $data->where('p.srn', $req->id);
                 $party = $data->first();
+                $result = [];
                 if ($party) {
                     foreach ($stringtable as $table_type) {
                         $data = DB::table("transaction_$table_type");
@@ -3185,6 +3186,42 @@ class MasterController extends Controller
                             }
                         }
                     }
+
+                    $pendingRows = DB::table('pending_transactions')
+                        ->where('status', 'pending')
+                        ->where(function ($q) use ($party) {
+                            $q->where('dr_party', $party->srn)
+                                ->orWhere('cr_party', $party->srn);
+                        })
+                        ->get();
+
+                    $pendingAdjustments = [];
+
+                    foreach ($pendingRows as $p) {
+                        // Handle both normal and exchange currency (like INR-USD)
+                        if (strpos($p->currency, '-') !== false) {
+                            [$left, $right] = explode('-', $p->currency);
+                            $currencyKey = is_null($p->p_tran_id)
+                                ? strtolower(trim($left))
+                                : strtolower(trim($right));
+                        } else {
+                            $currencyKey = strtolower(trim($p->currency));
+                        }
+
+                        // Debit reduces, credit adds
+                        if ($p->dr_party == $party->srn) {
+                            $pendingAdjustments[$currencyKey] = ($pendingAdjustments[$currencyKey] ?? 0) - (float)$p->tr_amount;
+                        } elseif ($p->cr_party == $party->srn) {
+                            $pendingAdjustments[$currencyKey] = ($pendingAdjustments[$currencyKey] ?? 0) + (float)$p->tr_amount;
+                        }
+                    }
+
+                    // ✅ Step 3: Merge pending adjustments into final balance
+                    foreach ($stringtable as $table_type) {
+                        $adjustment = $pendingAdjustments[$table_type] ?? 0;
+                        $result[$table_type . '_partybal'] = ($result[$table_type . '_partybal'] ?? 0) + $adjustment;
+                    }
+
                     $msg = array('st' => 'success', 'msg' => 'Party Balance', 'data' => $result);
                 } else {
                     $msg = array('st' => 'failed', 'msg' => 'Party not found');
@@ -3195,6 +3232,46 @@ class MasterController extends Controller
             return response()->json($msg);
         }
     }
+    // public function getPartyBal(Request $req)
+    // {
+    //     if ($req->ajax()) {
+    //         if ($req->id) {
+    //             $stringtable = config('global.transction_type_list');
+    //             $data = DB::table('party as p');
+    //             $data->join('users as u', 'u.id', '=', 'p.user_id');
+    //             $data->select('p.srn', 'u.user_name', 'p.party_name', 'p.ac_number', 'p.details');
+    //             $data->where('p.srn', $req->id);
+    //             $party = $data->first();
+    //             if ($party) {
+    //                 foreach ($stringtable as $table_type) {
+    //                     $data = DB::table("transaction_$table_type");
+    //                     $data->orderBy('srn', 'DESC');
+    //                     $data->where('dr_party', $party->srn);
+    //                     $data->orWhere('cr_party', $party->srn);
+    //                     $trans_array_inr = $data->first();
+
+    //                     if (empty($trans_array_inr)) {
+    //                         $result[$table_type . '_partybal'] = 0;
+    //                     } else {
+    //                         if ($trans_array_inr->dr_party == $party->srn) {
+    //                             $result[$table_type . '_partybal'] = $trans_array_inr->dr_party_balance;
+    //                         } else if ($trans_array_inr->cr_party == $party->srn) {
+    //                             $result[$table_type . '_partybal'] = $trans_array_inr->cr_party_balance;
+    //                         } else {
+    //                             $result[$table_type . '_partybal'] = 0;
+    //                         }
+    //                     }
+    //                 }
+    //                 $msg = array('st' => 'success', 'msg' => 'Party Balance', 'data' => $result);
+    //             } else {
+    //                 $msg = array('st' => 'failed', 'msg' => 'Party not found');
+    //             }
+    //         } else {
+    //             $msg = array('st' => 'failed', 'msg' => 'Requested not found');
+    //         }
+    //         return response()->json($msg);
+    //     }
+    // }
 
     public function delete_entry(Request $req)
     {
