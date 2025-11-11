@@ -83,3 +83,4 @@ Route::middleware('auth')->group(function () {
         Route::get('/transaction/view-attachment/{id}/{type}', 'viewAttachment')->name('transaction.view.attachment');
     });
 });
+
