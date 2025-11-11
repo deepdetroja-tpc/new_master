@@ -7983,7 +7983,7 @@ class MasterController extends Controller
 
                 $insert_data = array(
                     'timest' => date('Y-m-d H:i:s'),
-                    'user_id' => Auth::User()->id,
+                    'user_id' => $pending->user_id,
                     'dr_party' => $pending->dr_party,
                     'cr_party' => $ExchSrn,
                     'amount' => $pending->tr_amount,
@@ -8024,7 +8024,7 @@ class MasterController extends Controller
 
                 $to_insert_data = array(
                     'timest' => date('Y-m-d H:i:s'),
-                    'user_id' => Auth::User()->id,
+                    'user_id' => $linked->user_id,
                     'cr_party' => $pending->dr_party,
                     'dr_party' => $ExchSrn,
                     'amount' => $linked->tr_amount,
@@ -8143,7 +8143,7 @@ User: {$receipt['user']} *";
 
                 $insert_data = array(
                     'timest' => date('Y-m-d H:i:s'),
-                    'user_id' => Auth::User()->id,
+                    'user_id' => $pending->user_id,
                     'dr_party' => $pending->dr_party,
                     'cr_party' => $ExchSrn,
                     'amount' => $pending->tr_amount,
@@ -8184,7 +8184,7 @@ User: {$receipt['user']} *";
 
                 $to_insert_data = array(
                     'timest' => date('Y-m-d H:i:s'),
-                    'user_id' => Auth::User()->id,
+                    'user_id' => $linked->user_id,
                     'cr_party' => $pending->dr_party,
                     'dr_party' => $ExchSrn,
                     'amount' => $linked->tr_amount,
