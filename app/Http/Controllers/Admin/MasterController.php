@@ -7992,7 +7992,7 @@ class MasterController extends Controller
                     'cr_party_balance' => $exch_remain_bal,
                     'info' => $pending->info,
                     'actual_rate' => $pending->actual_rate,
-                    'map' => $linked->map,
+                    'map' => $pending->map,
                 );
 
                 $to_result = $this->utils->getPartyData($to_table, $pending->dr_party);
@@ -8152,7 +8152,7 @@ User: {$receipt['user']} *";
                     'cr_party_balance' => $exch_remain_bal,
                     'info' => $pending->info,
                     'actual_rate' => $pending->actual_rate,
-                    'map' => $linked->map,
+                    'map' => $pending->map,
                 );
 
                 $to_result = $this->utils->getPartyData($to_table, $pending->dr_party);
