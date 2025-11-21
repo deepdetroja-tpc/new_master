@@ -7839,17 +7839,17 @@ class MasterController extends Controller
             "Description: *$pending->note*\n";
         // "Note: *$req->note*";
 
-        if (env('TELEGRAM_ENABLED') == 1) {
-            if (config('services.messaging.telegram.enabled')) {
-                if ($excludeAttachment == 1) {
-                    $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
-                    $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
-                } else {
-                    $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
-                    $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
-                }
+        // if (env('TELEGRAM_ENABLED') == 1) {
+        if (config('services.messaging.telegram.enabled')) {
+            if ($excludeAttachment == 1) {
+                $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+            } else {
+                $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
+                $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
             }
         }
+        // }
 
         // if (env('WHATSAPP_ENABLED') == 1) {
         if (config('services.messaging.whatsapp.enabled')) {
