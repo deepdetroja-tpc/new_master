@@ -178,6 +178,7 @@
                         searchable: false
                     },
                 ],
+                order: [],
                 rowCallback: function(row, data) {
                     $(row).addClass(data.rowClass);
                 },

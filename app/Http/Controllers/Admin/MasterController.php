@@ -7624,7 +7624,8 @@ class MasterController extends Controller
                     'u.user_name'
                 )
                 ->where('p.status', '=', $status)
-                ->orderBy('p.id', 'desc')
+                // ->orderBy('p.id', 'desc')
+                ->orderByDesc('p.id')
                 ->get();
 
             return Datatables::of($pendingData)
@@ -7656,18 +7657,6 @@ class MasterController extends Controller
                         . $currency .
                         '</span>';
                 })
-                // ->addColumn('status_action', function ($row) use ($status) {
-                //     if ($status !== 'pending') return ''; // hide dropdown for reject/success
-
-                //     return '
-                //     <select class="form-control form-control-sm status-dropdown" 
-                //         data-currency="' . $row->currency . '" 
-                //         data-srn="' . $row->srn . '">
-                //         <option value="pending" ' . ($row->status == 'pending' ? 'selected' : '') . '>Pending</option>
-                //         <option value="success">Success</option>
-                //         <option value="reject">Reject</option>
-                //     </select>';
-                // })
                 ->addColumn('status_action', function ($row) use ($status, $user) {
                     if ($status !== 'pending') return ''; // hide dropdown for reject/success
 
@@ -7699,35 +7688,6 @@ class MasterController extends Controller
                     </select>';
                 })
 
-                // ->addColumn('status_action', function ($row) use ($status, $user) {
-                //     if ($status !== 'pending') {
-                //         return '<span class="badge bg-secondary text-white px-2 py-1">' . ucfirst($row->status) . '</span>';
-                //     }
-
-                //     // If child (has p_tran_id) → no dropdown (hide)
-                //     if (!empty($row->p_tran_id)) {
-                //         return '';
-                //     }
-
-                //     // Only show dropdown for parent/standalone
-                //     $options = '
-                //         <option value="pending" ' . ($row->status == 'pending' ? 'selected' : '') . '>Pending</option>
-                //         <option value="success" ' . ($row->status == 'success' ? 'selected' : '') . '>Success</option>
-                //     ';
-
-                //     if ($user->id == $row->user_id) {
-                //         $options .= '<option value="reject" ' . ($row->status == 'reject' ? 'selected' : '') . '>Reject</option>';
-                //     }
-
-                //     return '
-                //     <select class="form-control form-control-sm status-dropdown"
-                //         data-currency="' . e($row->currency) . '"
-                //         data-srn="' . e($row->srn) . '"
-                //         data-ptran="' . e($row->p_tran_id ?? '') . '">
-                //         ' . $options . '
-                //     </select>
-                // ';
-                // })
                 ->addColumn('rowClass', function ($row) {
                     return $row->p_tran_id ? 'child-linked' : 'parent-linked';
                 })
