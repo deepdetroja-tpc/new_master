@@ -1218,7 +1218,9 @@ class MasterController extends Controller
                     $drwp_chatId = DB::table('party')->where('srn', $req->dr_party)->value('whatsapp_chat_id');
                     $crwp_chatId = DB::table('party')->where('srn', $req->cr_party)->value('whatsapp_chat_id');
 
-                    if (env('TELEGRAM_ENABLED') == 1) {
+                    // if (env('TELEGRAM_ENABLED') == 1) {
+                    if (config('services.messaging.telegram.enabled')) {
+
                         if ($excludeAttachment == 1) {
                             $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
                             $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
@@ -1228,7 +1230,9 @@ class MasterController extends Controller
                         }
                     }
 
-                    if (env('WHATSAPP_ENABLED') == 1) {
+                    // if (env('WHATSAPP_ENABLED') == 1) {
+                    if (config('services.messaging.whatsapp.enabled')) {
+
                         $drInstanceId = $this->getDynamicInstanceId($drwp_chatId);
                         $crInstanceId = $this->getDynamicInstanceId($crwp_chatId);
 
