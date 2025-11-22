@@ -812,12 +812,39 @@ class MasterController extends Controller
                     }
                     return $item;
                 });
+
                 $currentDateTime = Carbon::now();
                 $last15Minutes = $currentDateTime->subMinutes(60);
                 $lastSrn = DB::table("transaction_$type")->max('srn') ?? 0;
                 return Datatables::of($data)
+                    ->filter(function ($instance) use ($request) {
+
+                        if ($request->has('search') && !empty($request->search['value'])) {
+
+                            $search = strtolower($request->search['value']);
+
+                            $instance->collection = $instance->collection->filter(function ($row) use ($search) {
+
+                                // Convert row to array ALWAYS
+                                $r = (array) $row;
+
+                                // Convert original timest → dd-mm-YYYY for search
+                                $formattedDate = date("d-m-Y", strtotime($r['timest']));
+
+                                return str_contains(strtolower($r['srn']), $search)
+                                    || str_contains(strtolower($r['dr_party']), $search)
+                                    || str_contains(strtolower($r['cr_party']), $search)
+                                    || str_contains(strtolower($r['amount']), $search)
+                                    || str_contains(strtolower((string) $r['dr_party_balance']), $search)
+                                    || str_contains(strtolower((string) $r['cr_party_balance']), $search)
+                                    || str_contains(strtolower($formattedDate), $search);   // <-- DATE SEARCH ADDED
+                            });
+                        }
+                    })
+
+
                     ->addIndexColumn()
-                    ->addColumn('timest', function ($row) {
+                    ->editColumn('timest', function ($row) {
                         $date = date("d-m-Y", strtotime($row->timest));
                         return $date;
                     })
@@ -840,6 +867,7 @@ class MasterController extends Controller
             return abort(404);
         }
     }
+
 
     // public function submit_transaction(Request $req)
     // {
