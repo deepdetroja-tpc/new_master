@@ -3251,7 +3251,7 @@ class MasterController extends Controller
                                     || str_contains(strtolower($state['cr_party_name'] ?? ''), $search)
                                     || str_contains(strtolower($state['transfer_amount'] ?? ''), $search)
                                     || str_contains(strtolower($state['cbalance'] ?? ''), $search)
-                                   || str_contains(strtolower(isset($state['is_debit']) ? ($state['is_debit'] ? 'true' : 'false') : ''), $search)
+                                    || str_contains(strtolower(isset($state['is_debit']) ? ($state['is_debit'] ? 'true' : 'false') : ''), $search)
                                     || str_contains(strtolower($state['actual_cbalance'] ?? ''), $search);
                             }
 
@@ -5852,6 +5852,100 @@ class MasterController extends Controller
         return response()->json(['success' => true, 'html' => $html, 'group_name' => $group_name]);
     }
 
+    // public function getExchangeReport(Request $request)
+    // {
+    //     $types = config('global.transction_type_list');
+    //     $dropdownOptions = $this->generateDropdownOptions($types);
+    //     $users = $this->utils->getUsers();
+
+    //     $data = [
+    //         'title' => 'Exchange Report',
+    //         'dropdownOptions' => $dropdownOptions,
+    //         'users' => $users,
+    //         'types' => $types
+    //     ];
+
+    //     $fromDate = $request->fromdate ? Carbon::parse($request->fromdate)->startOfDay() : null;
+    //     $toDate = $request->todate ? Carbon::parse($request->todate)->endOfDay() : null;
+    //     $userIds = $request->user && is_array($request->user) ? array_map('intval', $request->user) : [];
+
+    //     // Log all queries for debugging
+    //     // DB::listen(function ($query) {
+    //     //     \Log::info("SQL Query: " . $query->sql, $query->bindings);
+    //     // });
+
+    //     // Summary Data Query
+    //     $summaryQuery = collect($types)->map(function ($currency) use ($fromDate, $toDate, $userIds) {
+    //         return DB::table("transaction_$currency as t")
+    //             ->selectRaw("'$currency' AS currency")
+    //             ->selectRaw("COUNT(CASE WHEN t.note LIKE 'exch $currency\_%' THEN 1 END) AS sell_count")
+    //             ->selectRaw("SUM(CASE WHEN t.note LIKE 'exch $currency\_%' THEN t.amount ELSE 0 END) AS total_sold_amount")
+    //             ->selectRaw("COUNT(CASE WHEN t.note LIKE 'exch %_$currency%' THEN 1 END) AS buy_count")
+    //             ->selectRaw("SUM(CASE WHEN t.note LIKE 'exch %_$currency%' THEN t.amount ELSE 0 END) AS total_bought_amount")
+    //             ->when($fromDate && $toDate, function ($query) use ($fromDate, $toDate) {
+    //                 return $query->whereBetween('t.timest', [$fromDate, $toDate]);
+    //             })
+    //             ->when(!empty($userIds), function ($query) use ($userIds) {
+    //                 return $query->whereIn('t.user_id', $userIds);
+    //             });
+    //     });
+
+    //     // Transaction Entries Query (Filtering duplicates using subquery)
+    //     $transactionQuery = collect($types)->map(function ($currency) use ($fromDate, $toDate, $userIds) {
+    //         return DB::table("transaction_$currency as t")
+    //             ->selectRaw("'$currency' AS currency, t.srn, DATE_FORMAT(t.timest, '%d-%m-%Y') AS timest, t.amount, u.user_name")
+    //             ->selectRaw("IF(t.note LIKE 'exch $currency\_%', dp.party_name, cp.party_name) AS party_name")
+    //             ->selectRaw("t.note, SUBSTRING_INDEX(t.map, '_', -1) AS normalized_map")
+    //             ->leftJoin('party as dp', 't.dr_party', '=', 'dp.srn')
+    //             ->leftJoin('party as cp', 't.cr_party', '=', 'cp.srn')
+    //             ->leftJoin('users as u', 't.user_id', '=', 'u.id')
+    //             ->whereRaw("t.note REGEXP '^exch [a-z]{3}_[a-z]{3} [0-9]+ x [0-9]+ = [0-9]+$'") // Keep only exchange transactions
+    //             ->when($fromDate && $toDate, function ($query) use ($fromDate, $toDate) {
+    //                 return $query->whereBetween('t.timest', [$fromDate, $toDate]);
+    //             })
+    //             ->when(!empty($userIds), function ($query) use ($userIds) {
+    //                 return $query->whereIn('t.user_id', $userIds);
+    //             });
+    //     });
+
+    //     // Get summary data
+    //     $transactionData = $summaryQuery->reduce(function ($carry, $query) {
+    //         return $carry ? $carry->unionAll($query) : $query;
+    //     })->get();
+
+    //     // Fix for 'row_num' column error using subquery
+    //     $transactionEntriesSubquery = $transactionQuery->reduce(function ($carry, $query) {
+    //         return $carry ? $carry->unionAll($query) : $query;
+    //     });
+
+    //     $transactionEntriesData = DB::table(DB::raw("({$transactionEntriesSubquery->toSql()}) as combined_entries"))
+    //         ->mergeBindings($transactionEntriesSubquery)
+    //         ->select('*')
+    //         ->addSelect(DB::raw("ROW_NUMBER() OVER (PARTITION BY timest, normalized_map ORDER BY FIELD(currency, 'inr', 'usd', 'aed', 'eur', 'gbp'), srn ASC) as row_num"))
+    //         ->orderByRaw("STR_TO_DATE(timest, '%d-%m-%Y') DESC, FIELD(currency, 'inr', 'usd', 'aed', 'eur', 'gbp'), srn ASC")
+    //         ->get()
+    //         ->filter(function ($entry) {
+    //             return $entry->row_num == 1; // Keep only first entry
+    //         });
+
+    //     if ($request->ajax()) {
+    //         if ($request->type == 'summary') {
+    //             return DataTables::of($transactionData)
+    //                 ->addIndexColumn()
+    //                 ->addColumn('difference', function ($row) {
+    //                     return ($row->total_sold_amount ?? 0) - ($row->total_bought_amount ?? 0);
+    //                 })
+    //                 ->make(true);
+    //         } elseif ($request->type == 'transactions') {
+    //             return DataTables::of($transactionEntriesData)
+    //                 ->addIndexColumn()
+    //                 ->make(true);
+    //         }
+    //     }
+
+    //     return view('Admin.Master.exchange_report', $data);
+    // }
+
     public function getExchangeReport(Request $request)
     {
         $types = config('global.transction_type_list');
@@ -5882,6 +5976,11 @@ class MasterController extends Controller
                 ->selectRaw("SUM(CASE WHEN t.note LIKE 'exch $currency\_%' THEN t.amount ELSE 0 END) AS total_sold_amount")
                 ->selectRaw("COUNT(CASE WHEN t.note LIKE 'exch %_$currency%' THEN 1 END) AS buy_count")
                 ->selectRaw("SUM(CASE WHEN t.note LIKE 'exch %_$currency%' THEN t.amount ELSE 0 END) AS total_bought_amount")
+                ->selectRaw("(
+            SUM(CASE WHEN t.note LIKE 'exch $currency\_%' THEN t.amount ELSE 0 END)
+            -
+            SUM(CASE WHEN t.note LIKE 'exch %_$currency%' THEN t.amount ELSE 0 END)
+        ) AS difference")
                 ->when($fromDate && $toDate, function ($query) use ($fromDate, $toDate) {
                     return $query->whereBetween('t.timest', [$fromDate, $toDate]);
                 })
@@ -5932,9 +6031,9 @@ class MasterController extends Controller
             if ($request->type == 'summary') {
                 return DataTables::of($transactionData)
                     ->addIndexColumn()
-                    ->addColumn('difference', function ($row) {
-                        return ($row->total_sold_amount ?? 0) - ($row->total_bought_amount ?? 0);
-                    })
+                    // ->addColumn('difference', function ($row) {
+                    //     return ($row->total_sold_amount ?? 0) - ($row->total_bought_amount ?? 0);
+                    // })
                     ->make(true);
             } elseif ($request->type == 'transactions') {
                 return DataTables::of($transactionEntriesData)
