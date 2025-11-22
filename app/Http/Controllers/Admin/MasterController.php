@@ -812,12 +812,39 @@ class MasterController extends Controller
                     }
                     return $item;
                 });
+
                 $currentDateTime = Carbon::now();
                 $last15Minutes = $currentDateTime->subMinutes(60);
                 $lastSrn = DB::table("transaction_$type")->max('srn') ?? 0;
                 return Datatables::of($data)
+                    ->filter(function ($instance) use ($request) {
+
+                        if ($request->has('search') && !empty($request->search['value'])) {
+
+                            $search = strtolower($request->search['value']);
+
+                            $instance->collection = $instance->collection->filter(function ($row) use ($search) {
+
+                                // Convert row to array ALWAYS
+                                $r = (array) $row;
+
+                                // Convert original timest → dd-mm-YYYY for search
+                                $formattedDate = date("d-m-Y", strtotime($r['timest']));
+
+                                return str_contains(strtolower($r['srn']), $search)
+                                    || str_contains(strtolower($r['dr_party']), $search)
+                                    || str_contains(strtolower($r['cr_party']), $search)
+                                    || str_contains(strtolower($r['amount']), $search)
+                                    || str_contains(strtolower((string) $r['dr_party_balance']), $search)
+                                    || str_contains(strtolower((string) $r['cr_party_balance']), $search)
+                                    || str_contains(strtolower($formattedDate), $search);   // <-- DATE SEARCH ADDED
+                            });
+                        }
+                    })
+
+
                     ->addIndexColumn()
-                    ->addColumn('timest', function ($row) {
+                    ->editColumn('timest', function ($row) {
                         $date = date("d-m-Y", strtotime($row->timest));
                         return $date;
                     })
@@ -840,6 +867,7 @@ class MasterController extends Controller
             return abort(404);
         }
     }
+
 
     // public function submit_transaction(Request $req)
     // {
@@ -1218,7 +1246,9 @@ class MasterController extends Controller
                     $drwp_chatId = DB::table('party')->where('srn', $req->dr_party)->value('whatsapp_chat_id');
                     $crwp_chatId = DB::table('party')->where('srn', $req->cr_party)->value('whatsapp_chat_id');
 
-                    if (env('TELEGRAM_ENABLED') == 1) {
+                    // if (env('TELEGRAM_ENABLED') == 1) {
+                    if (config('services.messaging.telegram.enabled')) {
+
                         if ($excludeAttachment == 1) {
                             $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
                             $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
@@ -1228,7 +1258,9 @@ class MasterController extends Controller
                         }
                     }
 
-                    if (env('WHATSAPP_ENABLED') == 1) {
+                    // if (env('WHATSAPP_ENABLED') == 1) {
+                    if (config('services.messaging.whatsapp.enabled')) {
+
                         $drInstanceId = $this->getDynamicInstanceId($drwp_chatId);
                         $crInstanceId = $this->getDynamicInstanceId($crwp_chatId);
 
@@ -7839,17 +7871,17 @@ class MasterController extends Controller
             "Description: *$pending->note*\n";
         // "Note: *$req->note*";
 
-        if (env('TELEGRAM_ENABLED') == 1) {
-            if (config('services.messaging.telegram.enabled')) {
-                if ($excludeAttachment == 1) {
-                    $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
-                    $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
-                } else {
-                    $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
-                    $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
-                }
+        // if (env('TELEGRAM_ENABLED') == 1) {
+        if (config('services.messaging.telegram.enabled')) {
+            if ($excludeAttachment == 1) {
+                $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+            } else {
+                $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
+                $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
             }
         }
+        // }
 
         // if (env('WHATSAPP_ENABLED') == 1) {
         if (config('services.messaging.whatsapp.enabled')) {
