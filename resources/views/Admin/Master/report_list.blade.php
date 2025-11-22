@@ -175,7 +175,8 @@
                         status_flag: status_flag
                     }
                 },
-                columns: [{
+                columns: [
+                    {
                         data: null,
                         name: 'index',
                         render: function(data, type, row, meta) {

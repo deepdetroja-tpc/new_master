@@ -1658,6 +1658,29 @@ class MasterController extends Controller
         }
 
         return Datatables::of($final)
+            ->filter(function ($instance) use ($request) {
+
+                if ($request->has('search') && !empty($request->search['value'])) {
+
+                    $search = strtolower($request->search['value']);
+
+                    $instance->collection = $instance->collection->filter(function ($row) use ($search) {
+
+                        $r = (array) $row;
+
+                        return str_contains(strtolower((string)$r['srn']), $search)
+                            || str_contains(strtolower($r['dr_party']), $search)
+                            || str_contains(strtolower($r['cr_party']), $search)
+                            || str_contains(strtolower($r['user_name']), $search)
+                            || str_contains(strtolower((string)$r['amount']), $search)
+                            || str_contains(strtolower((string)$r['dr_party_balance']), $search)
+                            || str_contains(strtolower((string)$r['cr_party_balance']), $search)
+                            || str_contains(strtolower($r['note']), $search)
+                            || str_contains(strtolower($r['status_flag']), $search);
+                    });
+                }
+            })
+
             ->addIndexColumn()
             ->make(true);
     }
