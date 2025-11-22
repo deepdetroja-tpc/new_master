@@ -834,6 +834,7 @@ class MasterController extends Controller
                                 return str_contains(strtolower($r['srn']), $search)
                                     || str_contains(strtolower($r['dr_party']), $search)
                                     || str_contains(strtolower($r['cr_party']), $search)
+                                    || str_contains(strtolower($r['note']), $search)
                                     || str_contains(strtolower($r['amount']), $search)
                                     || str_contains(strtolower((string) $r['dr_party_balance']), $search)
                                     || str_contains(strtolower((string) $r['cr_party_balance']), $search)
