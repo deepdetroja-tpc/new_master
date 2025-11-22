@@ -1852,6 +1852,28 @@ class MasterController extends Controller
             }
 
             return Datatables::of($final)
+                ->filter(function ($instance) use ($req) {
+
+                    if ($req->has('search') && !empty($req->search['value'])) {
+
+                        $search = strtolower($req->search['value']);
+
+                        $instance->collection = $instance->collection->filter(function ($row) use ($search) {
+
+                            $r = (array)$row;
+
+                            return
+                                str_contains(strtolower((string)($r['srn'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['user_name'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['amount'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['dr_party_balance'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['cr_party_balance'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['cbalance'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['note'] ?? '')), $search);
+                        });
+                    }
+                })
+
                 ->addColumn('attachment', function ($row) use ($req) {
                     if (!empty($row->attachment)) {
                         $url = route('transaction.view.attachment', [
@@ -1965,6 +1987,18 @@ class MasterController extends Controller
                 return response()->json(['st' => 'success', 'msg' => 'Data fetch success!', 'data' => @$result]);
             }
             return Datatables::of($transaction_data)
+                ->filter(function ($instance) use ($request) {
+                    if ($request->has('search') && !empty($request->search['value'])) {
+                        $search = strtolower($request->search['value']);
+                        $instance->collection = $instance->collection->filter(function ($row) use ($search) {
+                            return str_contains(strtolower((string)($row['srn'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($row['party_name'] ?? '')), $search) ||
+                                collect($row)->filter(function ($v, $k) use ($search) {
+                                    return str_contains(strtolower((string)$v), $search) && str_ends_with($k, '_amount');
+                                })->count();
+                        });
+                    }
+                })
                 ->addIndexColumn()
                 ->addColumn('view', function ($row) {
                     return '<button title="' . $row['party_name'] . '" class="btn btn-link" onclick="view(this)" data-val="' . $row['srn'] . '"><i class="fas fa-camera"></i></button>';
@@ -2902,6 +2936,28 @@ class MasterController extends Controller
             }
 
             return Datatables::of($final)
+                ->filter(function ($instance) use ($req) {
+
+                    if ($req->has('search') && !empty($req->search['value'])) {
+
+                        $search = strtolower($req->search['value']);
+
+                        $instance->collection = $instance->collection->filter(function ($row) use ($search) {
+
+                            $r = (array)$row;
+
+                            return
+                                str_contains(strtolower((string)($r['srn'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['user_name'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['amount'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['dr_party_balance'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['cr_party_balance'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['cbalance'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['note'] ?? '')), $search);
+                        });
+                    }
+                })
+
                 ->addColumn('attachment', function ($row) use ($req) {
                     if (!empty($row->attachment)) {
                         $url = route('transaction.view.attachment', [
@@ -3175,6 +3231,34 @@ class MasterController extends Controller
             }
             $final_data = collect($error_log);
             return Datatables::of($final_data)
+                ->filter(function ($collection) use ($req) {
+                    if ($req->has('search') && !empty($req->search['value'])) {
+                        $search = strtolower($req->search['value']);
+                        $collection->collection = $collection->collection->filter(function ($row) use ($search) {
+
+                            $match = str_contains(strtolower($row['srn'] ?? ''), $search)
+                                || str_contains(strtolower($row['cbalance'] ?? ''), $search)
+                                || str_contains(strtolower($row['transfer_amount'] ?? ''), $search)
+                                || str_contains(strtolower($row['dr_party_balance'] ?? ''), $search)
+                                || str_contains(strtolower($row['cr_party_balance'] ?? ''), $search);
+
+                            // Check nested state_key
+                            if (isset($row['state_key'])) {
+                                $state = $row['state_key'];
+                                $match = $match
+                                    || str_contains(strtolower($state['srn'] ?? ''), $search)
+                                    || str_contains(strtolower($state['dr_party_name'] ?? ''), $search)
+                                    || str_contains(strtolower($state['cr_party_name'] ?? ''), $search)
+                                    || str_contains(strtolower($state['transfer_amount'] ?? ''), $search)
+                                    || str_contains(strtolower($state['cbalance'] ?? ''), $search)
+                                   || str_contains(strtolower(isset($state['is_debit']) ? ($state['is_debit'] ? 'true' : 'false') : ''), $search)
+                                    || str_contains(strtolower($state['actual_cbalance'] ?? ''), $search);
+                            }
+
+                            return $match;
+                        });
+                    }
+                })
                 ->addIndexColumn()
                 ->make(true);
         }
@@ -3203,7 +3287,22 @@ class MasterController extends Controller
                 $data->whereDate('t.timest', '=', $fromdate->format('Y-m-d'));
             }
             $data->get();
+
             return Datatables::of($data)
+                ->filter(function ($query) use ($req) {
+                    if ($req->has('search') && !empty($req->search['value'])) {
+                        $search = $req->search['value'];
+                        $query->where(function ($q) use ($search) {
+                            $q->where('t.srn', 'like', "%{$search}%")
+                                ->orWhere('pd.party_name', 'like', "%{$search}%")
+                                ->orWhere('pc.party_name', 'like', "%{$search}%")
+                                ->orWhere('t.amount', 'like', "%{$search}%")
+                                ->orWhere('t.note', 'like', "%{$search}%")
+                                ->orWhere('t.dr_party_balance', 'like', "%{$search}%")
+                                ->orWhere('t.cr_party_balance', 'like', "%{$search}%");
+                        });
+                    }
+                })
                 ->addIndexColumn()
                 ->make(true);
         }

@@ -286,7 +286,8 @@
                 },
                 columns: [{
                         data: 'srn',
-                        name: 'srn'
+                        name: 'srn',
+                        searchable: true
                     },
                     {
                         data: 'date',
