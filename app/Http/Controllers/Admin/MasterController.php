@@ -7661,6 +7661,31 @@ class MasterController extends Controller
                 ->get();
 
             return Datatables::of($pendingData)
+                ->filter(function ($instance) use ($request) {
+
+                    if ($request->has('search') && !empty($request->search['value'])) {
+
+                        $search = strtolower($request->search['value']);
+
+                        $instance->collection = $instance->collection->filter(function ($row) use ($search) {
+
+                            $r = (array) $row;
+
+                            // Format date for searching
+                            $formattedDate = date("d-m-Y H:i", strtotime($r['timest']));
+
+                            return str_contains(strtolower((string)$r['srn']), $search)
+                                || str_contains(strtolower($formattedDate), $search)
+                                || str_contains(strtolower($r['currency']), $search)
+                                || str_contains(strtolower($r['dr_party']), $search)
+                                || str_contains(strtolower($r['cr_party']), $search)
+                                || str_contains(strtolower($r['user_name']), $search)
+                                || str_contains(strtolower((string)$r['amount']), $search)
+                                || str_contains(strtolower($r['note']), $search);
+                        });
+                    }
+                })
+
                 ->addIndexColumn()
                 ->addColumn('timest', function ($row) {
                     return date("d-m-Y H:i", strtotime($row->timest));
