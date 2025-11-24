@@ -274,7 +274,7 @@
                     className: 'dt-right',
                     targets: [5, 6, 7]
                 }, ],
-                // processing: true,
+                processing: true,
                 serverSide: true,
                 ajax: {
                     data: {
@@ -286,7 +286,8 @@
                 },
                 columns: [{
                         data: 'srn',
-                        name: 'srn'
+                        name: 'srn',
+                        searchable: true
                     },
                     {
                         data: 'date',

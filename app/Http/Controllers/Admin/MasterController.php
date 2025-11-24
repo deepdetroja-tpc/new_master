@@ -812,12 +812,40 @@ class MasterController extends Controller
                     }
                     return $item;
                 });
+
                 $currentDateTime = Carbon::now();
                 $last15Minutes = $currentDateTime->subMinutes(60);
                 $lastSrn = DB::table("transaction_$type")->max('srn') ?? 0;
                 return Datatables::of($data)
+                    ->filter(function ($instance) use ($request) {
+
+                        if ($request->has('search') && !empty($request->search['value'])) {
+
+                            $search = strtolower($request->search['value']);
+
+                            $instance->collection = $instance->collection->filter(function ($row) use ($search) {
+
+                                // Convert row to array ALWAYS
+                                $r = (array) $row;
+
+                                // Convert original timest → dd-mm-YYYY for search
+                                $formattedDate = date("d-m-Y", strtotime($r['timest']));
+
+                                return str_contains(strtolower($r['srn']), $search)
+                                    || str_contains(strtolower($r['dr_party']), $search)
+                                    || str_contains(strtolower($r['cr_party']), $search)
+                                    || str_contains(strtolower($r['note']), $search)
+                                    || str_contains(strtolower($r['amount']), $search)
+                                    || str_contains(strtolower((string) $r['dr_party_balance']), $search)
+                                    || str_contains(strtolower((string) $r['cr_party_balance']), $search)
+                                    || str_contains(strtolower($formattedDate), $search);   // <-- DATE SEARCH ADDED
+                            });
+                        }
+                    })
+
+
                     ->addIndexColumn()
-                    ->addColumn('timest', function ($row) {
+                    ->editColumn('timest', function ($row) {
                         $date = date("d-m-Y", strtotime($row->timest));
                         return $date;
                     })
@@ -840,6 +868,7 @@ class MasterController extends Controller
             return abort(404);
         }
     }
+
 
     // public function submit_transaction(Request $req)
     // {
@@ -1218,7 +1247,9 @@ class MasterController extends Controller
                     $drwp_chatId = DB::table('party')->where('srn', $req->dr_party)->value('whatsapp_chat_id');
                     $crwp_chatId = DB::table('party')->where('srn', $req->cr_party)->value('whatsapp_chat_id');
 
-                    if (env('TELEGRAM_ENABLED') == 1) {
+                    // if (env('TELEGRAM_ENABLED') == 1) {
+                    if (config('services.messaging.telegram.enabled')) {
+
                         if ($excludeAttachment == 1) {
                             $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
                             $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
@@ -1228,7 +1259,9 @@ class MasterController extends Controller
                         }
                     }
 
-                    if (env('WHATSAPP_ENABLED') == 1) {
+                    // if (env('WHATSAPP_ENABLED') == 1) {
+                    if (config('services.messaging.whatsapp.enabled')) {
+
                         $drInstanceId = $this->getDynamicInstanceId($drwp_chatId);
                         $crInstanceId = $this->getDynamicInstanceId($crwp_chatId);
 
@@ -1625,6 +1658,29 @@ class MasterController extends Controller
         }
 
         return Datatables::of($final)
+            ->filter(function ($instance) use ($request) {
+
+                if ($request->has('search') && !empty($request->search['value'])) {
+
+                    $search = strtolower($request->search['value']);
+
+                    $instance->collection = $instance->collection->filter(function ($row) use ($search) {
+
+                        $r = (array) $row;
+
+                        return str_contains(strtolower((string)$r['srn']), $search)
+                            || str_contains(strtolower($r['dr_party']), $search)
+                            || str_contains(strtolower($r['cr_party']), $search)
+                            || str_contains(strtolower($r['user_name']), $search)
+                            || str_contains(strtolower((string)$r['amount']), $search)
+                            || str_contains(strtolower((string)$r['dr_party_balance']), $search)
+                            || str_contains(strtolower((string)$r['cr_party_balance']), $search)
+                            || str_contains(strtolower($r['note']), $search)
+                            || str_contains(strtolower($r['status_flag']), $search);
+                    });
+                }
+            })
+
             ->addIndexColumn()
             ->make(true);
     }
@@ -1796,6 +1852,28 @@ class MasterController extends Controller
             }
 
             return Datatables::of($final)
+                ->filter(function ($instance) use ($req) {
+
+                    if ($req->has('search') && !empty($req->search['value'])) {
+
+                        $search = strtolower($req->search['value']);
+
+                        $instance->collection = $instance->collection->filter(function ($row) use ($search) {
+
+                            $r = (array)$row;
+
+                            return
+                                str_contains(strtolower((string)($r['srn'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['user_name'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['amount'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['dr_party_balance'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['cr_party_balance'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['cbalance'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['note'] ?? '')), $search);
+                        });
+                    }
+                })
+
                 ->addColumn('attachment', function ($row) use ($req) {
                     if (!empty($row->attachment)) {
                         $url = route('transaction.view.attachment', [
@@ -1909,6 +1987,18 @@ class MasterController extends Controller
                 return response()->json(['st' => 'success', 'msg' => 'Data fetch success!', 'data' => @$result]);
             }
             return Datatables::of($transaction_data)
+                ->filter(function ($instance) use ($request) {
+                    if ($request->has('search') && !empty($request->search['value'])) {
+                        $search = strtolower($request->search['value']);
+                        $instance->collection = $instance->collection->filter(function ($row) use ($search) {
+                            return str_contains(strtolower((string)($row['srn'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($row['party_name'] ?? '')), $search) ||
+                                collect($row)->filter(function ($v, $k) use ($search) {
+                                    return str_contains(strtolower((string)$v), $search) && str_ends_with($k, '_amount');
+                                })->count();
+                        });
+                    }
+                })
                 ->addIndexColumn()
                 ->addColumn('view', function ($row) {
                     return '<button title="' . $row['party_name'] . '" class="btn btn-link" onclick="view(this)" data-val="' . $row['srn'] . '"><i class="fas fa-camera"></i></button>';
@@ -2517,14 +2607,14 @@ class MasterController extends Controller
                         $currencyData = DB::table($currencyTable)->where('map', "{$type}_{$map_srn}")->first();
 
                         if ($currencyData) {
-                            if ($data->cr_party == $req->party) {
-                                $result[$curtable . '_debit']    = $currencyData->amount;
-                                $result[$curtable . '_credit']   = '-';
-                                $result[$curtable . '_cbalance'] = $currencyData->dr_party_balance;
-                            } else {
+                            if ($currencyData->cr_party == $req->party) {
                                 $result[$curtable . '_debit']    = '-';
                                 $result[$curtable . '_credit']   = $currencyData->amount;
                                 $result[$curtable . '_cbalance'] = $currencyData->cr_party_balance;
+                            } else {
+                                $result[$curtable . '_debit']    = $currencyData->amount;
+                                $result[$curtable . '_credit']   = '-';
+                                $result[$curtable . '_cbalance'] = $currencyData->dr_party_balance;
                             }
                         }
                     }
@@ -2846,6 +2936,28 @@ class MasterController extends Controller
             }
 
             return Datatables::of($final)
+                ->filter(function ($instance) use ($req) {
+
+                    if ($req->has('search') && !empty($req->search['value'])) {
+
+                        $search = strtolower($req->search['value']);
+
+                        $instance->collection = $instance->collection->filter(function ($row) use ($search) {
+
+                            $r = (array)$row;
+
+                            return
+                                str_contains(strtolower((string)($r['srn'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['user_name'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['amount'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['dr_party_balance'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['cr_party_balance'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['cbalance'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['note'] ?? '')), $search);
+                        });
+                    }
+                })
+
                 ->addColumn('attachment', function ($row) use ($req) {
                     if (!empty($row->attachment)) {
                         $url = route('transaction.view.attachment', [
@@ -3119,6 +3231,34 @@ class MasterController extends Controller
             }
             $final_data = collect($error_log);
             return Datatables::of($final_data)
+                ->filter(function ($collection) use ($req) {
+                    if ($req->has('search') && !empty($req->search['value'])) {
+                        $search = strtolower($req->search['value']);
+                        $collection->collection = $collection->collection->filter(function ($row) use ($search) {
+
+                            $match = str_contains(strtolower($row['srn'] ?? ''), $search)
+                                || str_contains(strtolower($row['cbalance'] ?? ''), $search)
+                                || str_contains(strtolower($row['transfer_amount'] ?? ''), $search)
+                                || str_contains(strtolower($row['dr_party_balance'] ?? ''), $search)
+                                || str_contains(strtolower($row['cr_party_balance'] ?? ''), $search);
+
+                            // Check nested state_key
+                            if (isset($row['state_key'])) {
+                                $state = $row['state_key'];
+                                $match = $match
+                                    || str_contains(strtolower($state['srn'] ?? ''), $search)
+                                    || str_contains(strtolower($state['dr_party_name'] ?? ''), $search)
+                                    || str_contains(strtolower($state['cr_party_name'] ?? ''), $search)
+                                    || str_contains(strtolower($state['transfer_amount'] ?? ''), $search)
+                                    || str_contains(strtolower($state['cbalance'] ?? ''), $search)
+                                    || str_contains(strtolower(isset($state['is_debit']) ? ($state['is_debit'] ? 'true' : 'false') : ''), $search)
+                                    || str_contains(strtolower($state['actual_cbalance'] ?? ''), $search);
+                            }
+
+                            return $match;
+                        });
+                    }
+                })
                 ->addIndexColumn()
                 ->make(true);
         }
@@ -3147,7 +3287,22 @@ class MasterController extends Controller
                 $data->whereDate('t.timest', '=', $fromdate->format('Y-m-d'));
             }
             $data->get();
+
             return Datatables::of($data)
+                ->filter(function ($query) use ($req) {
+                    if ($req->has('search') && !empty($req->search['value'])) {
+                        $search = $req->search['value'];
+                        $query->where(function ($q) use ($search) {
+                            $q->where('t.srn', 'like', "%{$search}%")
+                                ->orWhere('pd.party_name', 'like', "%{$search}%")
+                                ->orWhere('pc.party_name', 'like', "%{$search}%")
+                                ->orWhere('t.amount', 'like', "%{$search}%")
+                                ->orWhere('t.note', 'like', "%{$search}%")
+                                ->orWhere('t.dr_party_balance', 'like', "%{$search}%")
+                                ->orWhere('t.cr_party_balance', 'like', "%{$search}%");
+                        });
+                    }
+                })
                 ->addIndexColumn()
                 ->make(true);
         }
@@ -5697,6 +5852,100 @@ class MasterController extends Controller
         return response()->json(['success' => true, 'html' => $html, 'group_name' => $group_name]);
     }
 
+    // public function getExchangeReport(Request $request)
+    // {
+    //     $types = config('global.transction_type_list');
+    //     $dropdownOptions = $this->generateDropdownOptions($types);
+    //     $users = $this->utils->getUsers();
+
+    //     $data = [
+    //         'title' => 'Exchange Report',
+    //         'dropdownOptions' => $dropdownOptions,
+    //         'users' => $users,
+    //         'types' => $types
+    //     ];
+
+    //     $fromDate = $request->fromdate ? Carbon::parse($request->fromdate)->startOfDay() : null;
+    //     $toDate = $request->todate ? Carbon::parse($request->todate)->endOfDay() : null;
+    //     $userIds = $request->user && is_array($request->user) ? array_map('intval', $request->user) : [];
+
+    //     // Log all queries for debugging
+    //     // DB::listen(function ($query) {
+    //     //     \Log::info("SQL Query: " . $query->sql, $query->bindings);
+    //     // });
+
+    //     // Summary Data Query
+    //     $summaryQuery = collect($types)->map(function ($currency) use ($fromDate, $toDate, $userIds) {
+    //         return DB::table("transaction_$currency as t")
+    //             ->selectRaw("'$currency' AS currency")
+    //             ->selectRaw("COUNT(CASE WHEN t.note LIKE 'exch $currency\_%' THEN 1 END) AS sell_count")
+    //             ->selectRaw("SUM(CASE WHEN t.note LIKE 'exch $currency\_%' THEN t.amount ELSE 0 END) AS total_sold_amount")
+    //             ->selectRaw("COUNT(CASE WHEN t.note LIKE 'exch %_$currency%' THEN 1 END) AS buy_count")
+    //             ->selectRaw("SUM(CASE WHEN t.note LIKE 'exch %_$currency%' THEN t.amount ELSE 0 END) AS total_bought_amount")
+    //             ->when($fromDate && $toDate, function ($query) use ($fromDate, $toDate) {
+    //                 return $query->whereBetween('t.timest', [$fromDate, $toDate]);
+    //             })
+    //             ->when(!empty($userIds), function ($query) use ($userIds) {
+    //                 return $query->whereIn('t.user_id', $userIds);
+    //             });
+    //     });
+
+    //     // Transaction Entries Query (Filtering duplicates using subquery)
+    //     $transactionQuery = collect($types)->map(function ($currency) use ($fromDate, $toDate, $userIds) {
+    //         return DB::table("transaction_$currency as t")
+    //             ->selectRaw("'$currency' AS currency, t.srn, DATE_FORMAT(t.timest, '%d-%m-%Y') AS timest, t.amount, u.user_name")
+    //             ->selectRaw("IF(t.note LIKE 'exch $currency\_%', dp.party_name, cp.party_name) AS party_name")
+    //             ->selectRaw("t.note, SUBSTRING_INDEX(t.map, '_', -1) AS normalized_map")
+    //             ->leftJoin('party as dp', 't.dr_party', '=', 'dp.srn')
+    //             ->leftJoin('party as cp', 't.cr_party', '=', 'cp.srn')
+    //             ->leftJoin('users as u', 't.user_id', '=', 'u.id')
+    //             ->whereRaw("t.note REGEXP '^exch [a-z]{3}_[a-z]{3} [0-9]+ x [0-9]+ = [0-9]+$'") // Keep only exchange transactions
+    //             ->when($fromDate && $toDate, function ($query) use ($fromDate, $toDate) {
+    //                 return $query->whereBetween('t.timest', [$fromDate, $toDate]);
+    //             })
+    //             ->when(!empty($userIds), function ($query) use ($userIds) {
+    //                 return $query->whereIn('t.user_id', $userIds);
+    //             });
+    //     });
+
+    //     // Get summary data
+    //     $transactionData = $summaryQuery->reduce(function ($carry, $query) {
+    //         return $carry ? $carry->unionAll($query) : $query;
+    //     })->get();
+
+    //     // Fix for 'row_num' column error using subquery
+    //     $transactionEntriesSubquery = $transactionQuery->reduce(function ($carry, $query) {
+    //         return $carry ? $carry->unionAll($query) : $query;
+    //     });
+
+    //     $transactionEntriesData = DB::table(DB::raw("({$transactionEntriesSubquery->toSql()}) as combined_entries"))
+    //         ->mergeBindings($transactionEntriesSubquery)
+    //         ->select('*')
+    //         ->addSelect(DB::raw("ROW_NUMBER() OVER (PARTITION BY timest, normalized_map ORDER BY FIELD(currency, 'inr', 'usd', 'aed', 'eur', 'gbp'), srn ASC) as row_num"))
+    //         ->orderByRaw("STR_TO_DATE(timest, '%d-%m-%Y') DESC, FIELD(currency, 'inr', 'usd', 'aed', 'eur', 'gbp'), srn ASC")
+    //         ->get()
+    //         ->filter(function ($entry) {
+    //             return $entry->row_num == 1; // Keep only first entry
+    //         });
+
+    //     if ($request->ajax()) {
+    //         if ($request->type == 'summary') {
+    //             return DataTables::of($transactionData)
+    //                 ->addIndexColumn()
+    //                 ->addColumn('difference', function ($row) {
+    //                     return ($row->total_sold_amount ?? 0) - ($row->total_bought_amount ?? 0);
+    //                 })
+    //                 ->make(true);
+    //         } elseif ($request->type == 'transactions') {
+    //             return DataTables::of($transactionEntriesData)
+    //                 ->addIndexColumn()
+    //                 ->make(true);
+    //         }
+    //     }
+
+    //     return view('Admin.Master.exchange_report', $data);
+    // }
+
     public function getExchangeReport(Request $request)
     {
         $types = config('global.transction_type_list');
@@ -5727,6 +5976,11 @@ class MasterController extends Controller
                 ->selectRaw("SUM(CASE WHEN t.note LIKE 'exch $currency\_%' THEN t.amount ELSE 0 END) AS total_sold_amount")
                 ->selectRaw("COUNT(CASE WHEN t.note LIKE 'exch %_$currency%' THEN 1 END) AS buy_count")
                 ->selectRaw("SUM(CASE WHEN t.note LIKE 'exch %_$currency%' THEN t.amount ELSE 0 END) AS total_bought_amount")
+                ->selectRaw("(
+            SUM(CASE WHEN t.note LIKE 'exch $currency\_%' THEN t.amount ELSE 0 END)
+            -
+            SUM(CASE WHEN t.note LIKE 'exch %_$currency%' THEN t.amount ELSE 0 END)
+        ) AS difference")
                 ->when($fromDate && $toDate, function ($query) use ($fromDate, $toDate) {
                     return $query->whereBetween('t.timest', [$fromDate, $toDate]);
                 })
@@ -5777,9 +6031,9 @@ class MasterController extends Controller
             if ($request->type == 'summary') {
                 return DataTables::of($transactionData)
                     ->addIndexColumn()
-                    ->addColumn('difference', function ($row) {
-                        return ($row->total_sold_amount ?? 0) - ($row->total_bought_amount ?? 0);
-                    })
+                    // ->addColumn('difference', function ($row) {
+                    //     return ($row->total_sold_amount ?? 0) - ($row->total_bought_amount ?? 0);
+                    // })
                     ->make(true);
             } elseif ($request->type == 'transactions') {
                 return DataTables::of($transactionEntriesData)
@@ -7625,10 +7879,36 @@ class MasterController extends Controller
                     'u.user_name'
                 )
                 ->where('p.status', '=', $status)
-                ->orderBy('p.id', 'desc')
+                // ->orderBy('p.id', 'desc')
+                ->orderByDesc('p.id')
                 ->get();
 
             return Datatables::of($pendingData)
+                ->filter(function ($instance) use ($request) {
+
+                    if ($request->has('search') && !empty($request->search['value'])) {
+
+                        $search = strtolower($request->search['value']);
+
+                        $instance->collection = $instance->collection->filter(function ($row) use ($search) {
+
+                            $r = (array) $row;
+
+                            // Format date for searching
+                            $formattedDate = date("d-m-Y H:i", strtotime($r['timest']));
+
+                            return str_contains(strtolower((string)$r['srn']), $search)
+                                || str_contains(strtolower($formattedDate), $search)
+                                || str_contains(strtolower($r['currency']), $search)
+                                || str_contains(strtolower($r['dr_party']), $search)
+                                || str_contains(strtolower($r['cr_party']), $search)
+                                || str_contains(strtolower($r['user_name']), $search)
+                                || str_contains(strtolower((string)$r['amount']), $search)
+                                || str_contains(strtolower($r['note']), $search);
+                        });
+                    }
+                })
+
                 ->addIndexColumn()
                 ->addColumn('timest', function ($row) {
                     return date("d-m-Y H:i", strtotime($row->timest));
@@ -7657,18 +7937,6 @@ class MasterController extends Controller
                         . $currency .
                         '</span>';
                 })
-                // ->addColumn('status_action', function ($row) use ($status) {
-                //     if ($status !== 'pending') return ''; // hide dropdown for reject/success
-
-                //     return '
-                //     <select class="form-control form-control-sm status-dropdown" 
-                //         data-currency="' . $row->currency . '" 
-                //         data-srn="' . $row->srn . '">
-                //         <option value="pending" ' . ($row->status == 'pending' ? 'selected' : '') . '>Pending</option>
-                //         <option value="success">Success</option>
-                //         <option value="reject">Reject</option>
-                //     </select>';
-                // })
                 ->addColumn('status_action', function ($row) use ($status, $user) {
                     if ($status !== 'pending') return ''; // hide dropdown for reject/success
 
@@ -7700,35 +7968,6 @@ class MasterController extends Controller
                     </select>';
                 })
 
-                // ->addColumn('status_action', function ($row) use ($status, $user) {
-                //     if ($status !== 'pending') {
-                //         return '<span class="badge bg-secondary text-white px-2 py-1">' . ucfirst($row->status) . '</span>';
-                //     }
-
-                //     // If child (has p_tran_id) → no dropdown (hide)
-                //     if (!empty($row->p_tran_id)) {
-                //         return '';
-                //     }
-
-                //     // Only show dropdown for parent/standalone
-                //     $options = '
-                //         <option value="pending" ' . ($row->status == 'pending' ? 'selected' : '') . '>Pending</option>
-                //         <option value="success" ' . ($row->status == 'success' ? 'selected' : '') . '>Success</option>
-                //     ';
-
-                //     if ($user->id == $row->user_id) {
-                //         $options .= '<option value="reject" ' . ($row->status == 'reject' ? 'selected' : '') . '>Reject</option>';
-                //     }
-
-                //     return '
-                //     <select class="form-control form-control-sm status-dropdown"
-                //         data-currency="' . e($row->currency) . '"
-                //         data-srn="' . e($row->srn) . '"
-                //         data-ptran="' . e($row->p_tran_id ?? '') . '">
-                //         ' . $options . '
-                //     </select>
-                // ';
-                // })
                 ->addColumn('rowClass', function ($row) {
                     return $row->p_tran_id ? 'child-linked' : 'parent-linked';
                 })
@@ -7880,17 +8119,17 @@ class MasterController extends Controller
             "Description: *$pending->note*\n";
         // "Note: *$req->note*";
 
-        if (env('TELEGRAM_ENABLED') == 1) {
-            if (config('services.messaging.telegram.enabled')) {
-                if ($excludeAttachment == 1) {
-                    $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
-                    $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
-                } else {
-                    $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
-                    $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
-                }
+        // if (env('TELEGRAM_ENABLED') == 1) {
+        if (config('services.messaging.telegram.enabled')) {
+            if ($excludeAttachment == 1) {
+                $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+            } else {
+                $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
+                $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
             }
         }
+        // }
 
         // if (env('WHATSAPP_ENABLED') == 1) {
         if (config('services.messaging.whatsapp.enabled')) {
@@ -7984,7 +8223,7 @@ class MasterController extends Controller
 
                 $insert_data = array(
                     'timest' => date('Y-m-d H:i:s'),
-                    'user_id' => Auth::User()->id,
+                    'user_id' => $pending->user_id,
                     'dr_party' => $pending->dr_party,
                     'cr_party' => $ExchSrn,
                     'amount' => $pending->tr_amount,
@@ -7993,7 +8232,7 @@ class MasterController extends Controller
                     'cr_party_balance' => $exch_remain_bal,
                     'info' => $pending->info,
                     'actual_rate' => $pending->actual_rate,
-                    'map' => $linked->map,
+                    'map' => $pending->map,
                 );
 
                 $to_result = $this->utils->getPartyData($to_table, $pending->dr_party);
@@ -8025,7 +8264,7 @@ class MasterController extends Controller
 
                 $to_insert_data = array(
                     'timest' => date('Y-m-d H:i:s'),
-                    'user_id' => Auth::User()->id,
+                    'user_id' => $linked->user_id,
                     'cr_party' => $pending->dr_party,
                     'dr_party' => $ExchSrn,
                     'amount' => $linked->tr_amount,
@@ -8144,7 +8383,7 @@ User: {$receipt['user']} *";
 
                 $insert_data = array(
                     'timest' => date('Y-m-d H:i:s'),
-                    'user_id' => Auth::User()->id,
+                    'user_id' => $pending->user_id,
                     'dr_party' => $pending->dr_party,
                     'cr_party' => $ExchSrn,
                     'amount' => $pending->tr_amount,
@@ -8153,7 +8392,7 @@ User: {$receipt['user']} *";
                     'cr_party_balance' => $exch_remain_bal,
                     'info' => $pending->info,
                     'actual_rate' => $pending->actual_rate,
-                    'map' => $linked->map,
+                    'map' => $pending->map,
                 );
 
                 $to_result = $this->utils->getPartyData($to_table, $pending->dr_party);
@@ -8185,7 +8424,7 @@ User: {$receipt['user']} *";
 
                 $to_insert_data = array(
                     'timest' => date('Y-m-d H:i:s'),
-                    'user_id' => Auth::User()->id,
+                    'user_id' => $linked->user_id,
                     'cr_party' => $pending->dr_party,
                     'dr_party' => $ExchSrn,
                     'amount' => $linked->tr_amount,

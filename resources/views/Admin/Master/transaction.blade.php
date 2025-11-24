@@ -678,7 +678,7 @@
                     [0, 'desc']
                 ],
                 iDisplayLength: 50,
-                // processing: true,
+                processing: true,
                 serverSide: true,
                 ajax: {
                     data: {
