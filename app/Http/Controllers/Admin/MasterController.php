@@ -7179,6 +7179,7 @@ class MasterController extends Controller
             'statement_checkup' => 'Statement Checkup',
             'exchange_report' => 'Exchange Report',
             'cron' => 'Cron',
+            'pending_transaction' => 'Pending transactions',
         ];
 
         $types = config('global.transction_type_list');
