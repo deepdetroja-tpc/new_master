@@ -36,7 +36,7 @@ class SendDailyPartyBalance extends Command
 
         $cronSetting = DB::table('cron_settings')->first();
         $intervalTime = $cronSetting->interval_time ?? 5;
-        $cronBalanceTime = $cronSetting->cron_balance_time;
+        $cronBalanceTime = $cronSetting->cron_balance_time ?? '';
         $nowTime = Carbon::now('Asia/Kolkata')->format('H:i');
 
         if ((int)$cronSetting->cron_enabled !== 1) {
