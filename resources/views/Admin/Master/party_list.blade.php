@@ -153,9 +153,9 @@
                                         <th>Party Name</th>
                                         <th>AC Number</th>
                                         <th>Details</th>
-                                        @if (config('services.messaging.telegram.enabled'))
-                                            <th>Chat ID</th>
-                                        @endif
+                                        {{-- @if (config('services.messaging.telegram.enabled')) --}}
+                                        <th>Chat ID</th>
+                                        {{-- @endif --}}
                                         @if (config('services.messaging.whatsapp.enabled'))
                                             <th>Whatsapp Chat ID</th>
                                         @endif
@@ -411,19 +411,16 @@
                         data: 'details',
                         name: 'details'
                     },
-                    @if (config('services.messaging.telegram.enabled'))
-                        {
-                            data: 'chat_id',
-                            name: 'chat_id'
-                        },
-                    @endif
+                    {
+                        data: 'chat_id',
+                        name: 'chat_id'
+                    },
                     @if (config('services.messaging.whatsapp.enabled'))
                         {
                             data: 'whatsapp_chat_id',
                             name: 'whatsapp_chat_id'
                         },
-                    @endif
-                    {
+                    @endif {
                         data: 'email',
                         name: 'email'
                     },
