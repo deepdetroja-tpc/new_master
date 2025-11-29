@@ -14,6 +14,7 @@ class SendTelegramRepsonse extends Command
 
     public function handle()
     {
+        \Log::info("called teelgarm called");
         if (!config('services.messaging.telegram.communication_enable')) {
             $this->info('communication mode disabled');
             return;
