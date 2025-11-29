@@ -44,7 +44,7 @@ class SendTelegramRepsonse extends Command
                 }
             } catch (\Throwable $e) {
 
-                Log::error("❌ Error processing ID {$data->id}: " . $e->getMessage(), [
+                \Log::error("❌ Error processing ID {$data->id}: " . $e->getMessage(), [
                     'line' => $e->getLine(),
                     'file' => $e->getFile()
                 ]);
