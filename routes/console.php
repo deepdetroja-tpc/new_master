@@ -11,3 +11,5 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('cron:send-daily-party-balance')->everyMinute();
+
+Schedule::command('cron:send-telegram-repsonse')->everySecond();

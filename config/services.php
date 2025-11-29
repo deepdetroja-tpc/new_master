@@ -34,7 +34,7 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
-    
+
     'telegram' => [
         'bots' => [
             'bot_1' => [
@@ -79,6 +79,7 @@ return [
         'telegram' => [
             'enabled' => env('TELEGRAM_ENABLED', 0),
             'token' => env('TELEGRAM_SECRET_TOKEN'),
+            'communication_enable' => env('TELEGRAM_COMMUNICATION_ENABLE', false),
         ],
 
         'whatsapp' => [
@@ -86,9 +87,9 @@ return [
         ],
     ],
 
-    'general'=> [
+    'general' => [
         'app_url' => env('APP_URL'),
-        'client_url'=> env('CLIENT_URL'),
+        'client_url' => env('CLIENT_URL'),
         'book_name' => env('BOOK_NAME')
     ],
 
