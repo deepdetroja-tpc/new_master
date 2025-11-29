@@ -5337,26 +5337,96 @@ class MasterController extends Controller
         }
     }
 
+    // public function getInfoByName($data, $chatId, $page = 1, $bot_id)
+    // {
+    //     try {
+    //         if (empty($data)) {
+    //             $this->sendMessageToTelegram($chatId, "Invalid format. Use: find,123456 (comma required and party name must follow)", null, $bot_id);
+    //             return;
+    //         }
+
+    //         $limit = 10;
+    //         $offset = ($page - 1) * $limit;
+
+    //         $parties = DB::table('party')
+    //             ->where('party_name', 'LIKE', '%' . $data . '%')
+    //             ->offset($offset)
+    //             ->limit($limit)
+    //             ->get();
+
+    //         $totalCount = DB::table('party')
+    //             ->where('party_name', 'LIKE', '%' . $data . '%')
+    //             ->count();
+
+    //         if ($parties->isNotEmpty()) {
+    //             $message = "Found Parties (Page $page):\n\n";
+
+    //             foreach ($parties as $item) {
+    //                 $message .= "*Party Name:* " . $this->escapeMarkdown($item->party_name) . "\n";
+    //                 $message .= "*Account Number:* " . $this->escapeMarkdown($item->ac_number) . "\n\n";
+    //             }
+
+    //             // Properly format inline buttons for pagination
+    //             $inlineKeyboard = [
+    //                 'inline_keyboard' => []
+    //             ];
+
+    //             $paginationButtons = [];
+
+    //             if ($page > 1) {
+    //                 $paginationButtons[] = [
+    //                     'text' => '⬅️ Previous',
+    //                     'callback_data' => "page:" . ($page - 1) . ":$data:" . ($bot_id ?? '')
+    //                 ];
+    //             }
+
+    //             if (($offset + $limit) < $totalCount) {
+    //                 $paginationButtons[] = [
+    //                     'text' => 'Next ➡️',
+    //                     'callback_data' => "page:" . ($page + 1) . ":$data:" . ($bot_id ?? '')
+    //                 ];
+    //             }
+
+    //             if (!empty($paginationButtons)) {
+    //                 $inlineKeyboard['inline_keyboard'][] = $paginationButtons;
+    //             }
+
+    //             $this->sendMessageToTelegram($chatId, $message, $inlineKeyboard, $bot_id);
+    //         } else {
+    //             $this->sendMessageToTelegram($chatId, "No matching party found for name: " . $data, null, $bot_id);
+    //         }
+    //     } catch (\Exception $e) {
+    //         \Log::error('Error fetching paginated results:', ['message' => $e->getMessage()]);
+    //     }
+    // }
+
     public function getInfoByName($data, $chatId, $page = 1, $bot_id)
     {
         try {
+            $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
+
             if (empty($data)) {
-                $this->sendMessageToTelegram($chatId, "Invalid format. Use: find,123456 (comma required and party name must follow)", null, $bot_id);
-                return;
+                $msg = "Invalid format. Use: find,123456 (comma required and party name must follow)";
+
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $msg,
+                        'keyboard' => null,
+                    ];
+                }
+
+                $this->sendMessageToTelegram($chatId, $msg, null, $bot_id);
+                return null;
             }
 
-            $limit = 10;
+            $limit  = 10;
             $offset = ($page - 1) * $limit;
 
-            $parties = DB::table('party')
-                ->where('party_name', 'LIKE', '%' . $data . '%')
-                ->offset($offset)
-                ->limit($limit)
-                ->get();
+            $query = DB::table('party')
+                ->where('party_name', 'LIKE', '%' . $data . '%');
 
-            $totalCount = DB::table('party')
-                ->where('party_name', 'LIKE', '%' . $data . '%')
-                ->count();
+            $parties    = $query->offset($offset)->limit($limit)->get();
+            $totalCount = $query->count();
 
             if ($parties->isNotEmpty()) {
                 $message = "Found Parties (Page $page):\n\n";
@@ -5366,37 +5436,54 @@ class MasterController extends Controller
                     $message .= "*Account Number:* " . $this->escapeMarkdown($item->ac_number) . "\n\n";
                 }
 
-                // Properly format inline buttons for pagination
-                $inlineKeyboard = [
-                    'inline_keyboard' => []
-                ];
-
+                $inlineKeyboard    = ['inline_keyboard' => []];
                 $paginationButtons = [];
 
                 if ($page > 1) {
                     $paginationButtons[] = [
-                        'text' => '⬅️ Previous',
+                        'text'          => '⬅️ Previous',
                         'callback_data' => "page:" . ($page - 1) . ":$data:" . ($bot_id ?? '')
                     ];
                 }
 
                 if (($offset + $limit) < $totalCount) {
                     $paginationButtons[] = [
-                        'text' => 'Next ➡️',
+                        'text'          => 'Next ➡️',
                         'callback_data' => "page:" . ($page + 1) . ":$data:" . ($bot_id ?? '')
                     ];
                 }
 
                 if (!empty($paginationButtons)) {
                     $inlineKeyboard['inline_keyboard'][] = $paginationButtons;
+                } else {
+                    $inlineKeyboard = null;
+                }
+
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $message,
+                        'keyboard' => $inlineKeyboard,
+                    ];
                 }
 
                 $this->sendMessageToTelegram($chatId, $message, $inlineKeyboard, $bot_id);
+                return null;
             } else {
-                $this->sendMessageToTelegram($chatId, "No matching party found for name: " . $data, null, $bot_id);
+                $msg = "No matching party found for name: " . $data;
+
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $msg,
+                        'keyboard' => null,
+                    ];
+                }
+
+                $this->sendMessageToTelegram($chatId, $msg, null, $bot_id);
+                return null;
             }
         } catch (\Exception $e) {
             \Log::error('Error fetching paginated results:', ['message' => $e->getMessage()]);
+            return null;
         }
     }
 
