@@ -1,5 +1,14 @@
 @extends('Admin.template')
 @section('main-section')
+    <style>
+        .yellow-cell {
+            background-color: #ffbf00 !important;
+        }
+
+        .green-cell {
+            background-color: #86e48c !important;
+        }
+    </style>
     <?php $types = config('global.transction_type_list'); ?>
     <div class="page-header">
         <div>
@@ -142,6 +151,43 @@
             </div>
         </div>
     </div>
+    <div class="page-header">
+        <div>
+            <h2 class="main-content-title tx-24 mg-b-5">Pending Tansaction Report</h2>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-12">
+            <div class="card custom-card">
+                <div class="card-header-divider">
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table data-table table-striped table-hover table-fw-widget"
+                                id="pendingTransaction" width="100%">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>User Name</th>
+                                        <th>DR Party</th>
+                                        <th>CR Party</th>
+                                        <th>Tr Amount</th>
+                                        <th>Description</th>
+                                        <th>DR Balance</th>
+                                        <th>CR Balance</th>
+                                        <th>Success DR Balance</th>
+                                        <th>Success CR Balance</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 @endsection
 @section('scripts')
     <script type="text/javascript">
@@ -153,10 +199,71 @@
 
         $(document).ready(function() {
             load_data();
+
+            // if ($.fn.DataTable.isDataTable('#pendingTransaction')) {
+            //     $('#pendingTransaction').DataTable().destroy();
+            // }
+            load_pending();
         });
 
+        function load_pending(type = 'inr', dr_party = '', cr_party = '', user = '') {
+            console.log("dr_party", dr_party);
+            
+            $('#pendingTransaction').DataTable({
+                processing: true,
+                serverSide: true,
+                destroy: true, // important to allow reinitialization
+                ajax: {
+                    url: "{{ url('pending-transaction') }}",
+                    type: "POST",
+                    data: {
+                        type: type,
+                        dr_party: dr_party,
+                        cr_party: cr_party,
+                        user: user
+                    }
+                },
+                columns: [{
+                        data: 'srn'
+                    },
+                    {
+                        data: 'user_name'
+                    },
+                    {
+                        data: 'dr_party'
+                    },
+                    {
+                        data: 'cr_party'
+                    },
+                    {
+                        data: 'amount'
+                    },
+                    {
+                        data: 'note'
+                    },
+                    {
+                        data: 'dr_party_balance',
+                        className: 'yellow-cell'
+                    },
+                    {
+                        data: 'cr_party_balance',
+                        className: 'yellow-cell'
+                    },
+                    {
+                        data: 'success_dr_balance',
+                        className: 'green-cell'
+                    },
+                    {
+                        data: 'success_cr_balance',
+                        className: 'green-cell'
+                    }
+                ]
+            });
+        }
+
         function load_data(type = 'inr', dr_party = '', cr_party = '', user = '', status_flag = '') {
-            $('.data-table').DataTable({
+            // $('.data-table').DataTable({
+            $('#table_list_data').DataTable({
                 columnDefs: [{
                     className: 'dt-right',
                     targets: [4, 6, 7]
@@ -175,8 +282,7 @@
                         status_flag: status_flag
                     }
                 },
-                columns: [
-                    {
+                columns: [{
                         data: null,
                         name: 'index',
                         render: function(data, type, row, meta) {
@@ -239,6 +345,11 @@
                 $('#table_list_data').DataTable().destroy();
                 load_data(type, dr_party, cr_party, user, status_flag);
             }
+
+            if ($.fn.DataTable.isDataTable('#pendingTransaction')) {
+                $('#pendingTransaction').DataTable().destroy();
+            }
+            load_pending(type, dr_party, cr_party, user);
         });
 
         $('#refresh').click(function() {

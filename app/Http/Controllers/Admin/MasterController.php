@@ -1685,6 +1685,102 @@ class MasterController extends Controller
             ->make(true);
     }
 
+    public function pendingTransaction(Request $request)
+    {
+        $type = $request->type ?? 'inr'; // default type
+        $dr_party = $request->dr_party ?? null;
+        $cr_party = $request->cr_party ?? null;
+        $user = $request->user ?? null;
+
+        $transactionTable = "transaction_{$type}";
+
+        $pending = DB::table("pending_transactions as p")
+            ->join('users as u', 'u.id', '=', 'p.user_id')
+            ->join('party as pd', 'pd.srn', '=', 'p.dr_party')
+            ->join('party as pc', 'pc.srn', '=', 'p.cr_party')
+            ->select(
+                'p.id as srn',
+                'u.user_name',
+                'pd.party_name as dr_party',
+                'pc.party_name as cr_party',
+                'p.tr_amount as amount',
+                'p.note',
+                DB::raw('0 as dr_party_balance'),
+                DB::raw('0 as cr_party_balance'),
+                DB::raw('0 as success_dr_balance'),
+                DB::raw('0 as success_cr_balance'),
+                'p.dr_party as dr_party_id',
+                'p.cr_party as cr_party_id'
+            )
+            ->where('p.status', 'pending');
+
+        // Apply filters if provided
+        if ($dr_party) {
+            $pending->where('p.dr_party', $dr_party);
+        }
+        if ($cr_party) {
+            $pending->where('p.cr_party', $cr_party);
+        }
+        if ($user) {
+            $pending->where('p.user_id', $user);
+        }
+
+        if ($request->type) {
+            $currency = strtoupper($request->type);
+            $pending->where(function ($q) use ($currency) {
+                $q->where(function ($sub) use ($currency) {
+                    $sub->whereNull('p.p_tran_id')
+                        ->whereRaw("SUBSTRING_INDEX(p.currency, '-', 1) = ?", [$currency]);
+                })->orWhere(function ($sub) use ($currency) {
+                    $sub->whereNotNull('p.p_tran_id')
+                        ->whereRaw("SUBSTRING_INDEX(p.currency, '-', -1) = ?", [$currency]);
+                });
+            });
+        }
+
+        $pending = $pending->orderByDesc('p.id')->get();
+
+        foreach ($pending as $row) {
+
+            // ---------- 1. LAST CONFIRMED FOR DR PARTY ----------
+            $lastDr = DB::table($transactionTable)
+                ->where(function ($q) use ($row) {
+                    $q->where('dr_party', $row->dr_party_id)
+                        ->orWhere('cr_party', $row->dr_party_id);
+                })
+                ->orderByDesc('srn')
+                ->first();
+
+            $row->success_dr_balance = $lastDr
+                ? ($lastDr->dr_party == $row->dr_party_id
+                    ? $lastDr->dr_party_balance
+                    : $lastDr->cr_party_balance)
+                : 0;
+
+            // ---------- 2. LAST CONFIRMED FOR CR PARTY ----------
+            $lastCr = DB::table($transactionTable)
+                ->where(function ($q) use ($row) {
+                    $q->where('dr_party', $row->cr_party_id)
+                        ->orWhere('cr_party', $row->cr_party_id);
+                })
+                ->orderByDesc('srn')
+                ->first();
+
+            $row->success_cr_balance = $lastCr
+                ? ($lastCr->cr_party == $row->cr_party_id
+                    ? $lastCr->cr_party_balance
+                    : $lastCr->dr_party_balance)
+                : 0;
+
+            // ---------- 3. CALCULATE NEW PENDING BALANCES ----------
+            $row->dr_party_balance = $row->success_dr_balance - $row->amount;
+            $row->cr_party_balance = $row->success_cr_balance + $row->amount;
+        }
+
+        return DataTables::of($pending)->make(true);
+    }
+
+
     public function all_statement_list(Request $req)
     {
         if ($req->ajax()) {

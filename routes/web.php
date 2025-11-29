@@ -81,6 +81,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/save-note', 'saveNote')->name('save.note');
         Route::post('/upload/document', 'uploadDocument')->name('save.document');
         Route::get('/transaction/view-attachment/{id}/{type}', 'viewAttachment')->name('transaction.view.attachment');
+
+        Route::post('/pending-transaction', 'pendingTransaction')->name('pending-transaction');
     });
 });
 
