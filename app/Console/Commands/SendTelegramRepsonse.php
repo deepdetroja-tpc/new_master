@@ -14,13 +14,12 @@ class SendTelegramRepsonse extends Command
 
     public function handle()
     {
-        \Log::info("called teelgarm called");
         if (!config('services.messaging.telegram.communication_enable')) {
             $this->info('communication mode disabled');
             return;
         }
 
-        $datas = DB::table('book_telegram_webhook_data')->where('status', 'pending')->get();
+        $datas = DB::table('book_telegram_webhook_data')->whereNull('receiver_message')->where('status', 'pending')->get();
 
         foreach ($datas as $data) {
             $payload = json_decode($data->data, true) ?? [];
@@ -28,8 +27,22 @@ class SendTelegramRepsonse extends Command
 
             $result = app(MasterController::class)
                 ->handleWebhookCommunicationMode($request, $data->bot_id, $data->id);
+            if (is_array($result) && isset($result['message'])) {
+                DB::table('book_telegram_webhook_data')
+                    ->where('id', $data->id)
+                    ->update([
+                        'receiver_message' => $result['message'],
+                        'updated_at'       => now(),
+                    ]);
 
-            $this->info("data #{$data->id} processed with status: {$result}");
+                $this->info("data #{$data->id} processed and stored.");
+            } else {
+                $this->info("data #{$data->id} processed with no message.");
+            }
+
+            \Log::info("cron complete");
+            // \Log::inf();
+            // $this->info("data #{$data->id} processed with status: {$result}");
         }
     }
 }
