@@ -14,33 +14,45 @@ class SendTelegramRepsonse extends Command
 
     public function handle()
     {
+        \Log::info("📌 CRON STARTED: send-telegram-response");
         if (!config('services.messaging.telegram.communication_enable')) {
             $this->info('communication mode disabled');
             return;
         }
 
         $datas = DB::table('book_telegram_webhook_data')->whereNull('receiver_message')->where('status', 'pending')->get();
-
+        \Log::info("📥 Total pending rows found: " . $datas->count());
         foreach ($datas as $data) {
-            $payload = json_decode($data->data, true) ?? [];
-            $request = new \Illuminate\Http\Request($payload);
+            try {
+                $payload = json_decode($data->data, true) ?? [];
+                $request = new \Illuminate\Http\Request($payload);
 
-            $result = app(MasterController::class)
-                ->handleWebhookCommunicationMode($request, $data->bot_id, $data->id);
-            if (is_array($result) && isset($result['message'])) {
-                DB::table('book_telegram_webhook_data')
-                    ->where('id', $data->id)
-                    ->update([
-                        'receiver_message' => $result['message'],
-                        'updated_at'       => now(),
-                    ]);
+                $result = app(MasterController::class)
+                    ->handleWebhookCommunicationMode($request, $data->bot_id, $data->id);
+                \Log::info("📨 Response from controller", ['result' => $result]);
+                if (is_array($result) && isset($result['message'])) {
+                    DB::table('book_telegram_webhook_data')
+                        ->where('id', $data->id)
+                        ->update([
+                            'receiver_message' => $result['message'],
+                            'updated_at'       => now(),
+                        ]);
+                    \Log::info("✅ Stored receiver_message for #{$data->id}");
+                    $this->info("data #{$data->id} processed and stored.");
+                } else {
+                    $this->info("data #{$data->id} processed with no message.");
+                }
+            } catch (\Throwable $e) {
 
-                $this->info("data #{$data->id} processed and stored.");
-            } else {
-                $this->info("data #{$data->id} processed with no message.");
+                Log::error("❌ Error processing ID {$data->id}: " . $e->getMessage(), [
+                    'line' => $e->getLine(),
+                    'file' => $e->getFile()
+                ]);
+
+                $this->error("Error ID {$data->id}: {$e->getMessage()}");
             }
 
-            \Log::info("cron complete");
+            \Log::info("🏁 CRON COMPLETED: send-telegram-response");
             // \Log::inf();
             // $this->info("data #{$data->id} processed with status: {$result}");
         }
