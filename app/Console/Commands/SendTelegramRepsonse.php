@@ -26,9 +26,10 @@ class SendTelegramRepsonse extends Command
             try {
                 $payload = json_decode($data->data, true) ?? [];
                 $request = new \Illuminate\Http\Request($payload);
-
+                $bot_id = $data->bot_id ?? null;
                 $result = app(MasterController::class)
-                    ->handleWebhookCommunicationMode($request, $data->bot_id, $data->id);
+                    ->handleWebhookCommunicationMode($request, $bot_id, $data->id);
+                // ->handleWebhookCommunicationMode($request, $data->bot_id, $data->id);
                 \Log::info("📨 Response from controller", ['result' => $result]);
                 if (is_array($result) && isset($result['message'])) {
                     DB::table('book_telegram_webhook_data')
