@@ -4406,7 +4406,7 @@ class MasterController extends Controller
                 return response()->json(['status' => 'telegram is disabled'], 200);
             }
             $data = $request->all();
-            \Log::info("webhook data in telegram");
+            \Log::info("webhook data in telegram & normal called");
             \Log::info($data);
 
             $fullRequest = [
@@ -4710,8 +4710,21 @@ class MasterController extends Controller
         $data = $request->all();
         \Log::info("webhook data in telegram");
         \Log::info($data);
+        // $telegram_data = $data['telegram_webhook_response']['message'];
+        // \Log::info($telegram_data);
+        // $messageData = $data['message'] ?? $data['business_message'] ?? $data['callback_query'] ?? null;
 
-        $messageData = $data['message'] ?? $data['business_message'] ?? $data['callback_query'] ?? null;
+        $decoded = [];
+        if (!empty($data['telegram_webhook_response'])) {
+            $decoded = json_decode($data['telegram_webhook_response'], true);
+
+            \Log::info("decoded telegram data:");
+            \Log::info($decoded);
+        }
+        $messageData = $decoded['message']
+            ?? $decoded['business_message']
+            ?? $decoded['callback_query']
+            ?? null;
 
         if (!$messageData) {
             \Log::warning('No message or business_message found in webhook');
@@ -4732,7 +4745,8 @@ class MasterController extends Controller
         $duplicateKey = 'telegram_duplicate_' . md5($chatId . '_' . $groupId . '_' . strtolower($message));
 
         $isFirstBotToRespond = Cache::add($duplicateKey, true, 5);
-
+        $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
+        \Log::info($communicationEnabled);
         try {
             if (!$isFirstBotToRespond) {
                 \Log::info("Duplicate Telegram message detected - not responding again.");
@@ -4769,15 +4783,37 @@ class MasterController extends Controller
 
             if (str_starts_with(strtolower($message), 'find')) {
                 $parts = array_map('trim', explode(',', $message));
-                if (count($parts) != 2 || strlen($parts[1]) < 2) {
-                    if ($fromId == $chatId) {
-                        $this->dispatchAsync(fn() => $this->getInfoByName(null, $chatId, 1, $bot_id), 'sendMissingNameError');
+
+                if ($communicationEnabled) {
+                    if (count($parts) != 2 || strlen($parts[1]) < 2) {
+                        if ($fromId == $chatId) {
+                            $result = $this->getInfoByName(null, $chatId, 1, $bot_id);
+                            return $result;
+                        }
+                        return null;
+                    } else {
+                        $name   = $parts[1];
+                        $result = $this->getInfoByName($name, $chatId, 1, $bot_id);
+                        return $result;
                     }
                 } else {
-                    $name = $parts[1];
-                    $this->dispatchAsync(fn() => $this->getInfoByName($name, $chatId, 1, $bot_id), 'getInfoByName');
+                    if (count($parts) != 2 || strlen($parts[1]) < 2) {
+                        if ($fromId == $chatId) {
+                            $this->dispatchAsync(
+                                fn() => $this->getInfoByName(null, $chatId, 1, $bot_id),
+                                'sendMissingNameError'
+                            );
+                        }
+                    } else {
+                        $name = $parts[1];
+                        $this->dispatchAsync(
+                            fn() => $this->getInfoByName($name, $chatId, 1, $bot_id),
+                            'getInfoByName'
+                        );
+                    }
+
+                    return response()->json(['status' => 'party data sent'], 200);
                 }
-                return response()->json(['status' => 'party data sent'], 200);
             }
 
             if (str_starts_with(strtolower($message), 'setcid')) {
@@ -5402,6 +5438,7 @@ class MasterController extends Controller
 
     public function getInfoByName($data, $chatId, $page = 1, $bot_id)
     {
+        \Log::info("called getInfoByName");
         try {
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
