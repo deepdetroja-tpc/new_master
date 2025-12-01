@@ -4708,7 +4708,7 @@ class MasterController extends Controller
     public function handleWebhookCommunicationMode($request, $bot_id, $webhookId = null)
     {
         $data = $request->all();
-        \Log::info("webhook data in telegram");
+        \Log::info("handleWebhookCommunicationMode called");
         \Log::info($data);
         // $telegram_data = $data['telegram_webhook_response']['message'];
         // \Log::info($telegram_data);
@@ -4717,9 +4717,6 @@ class MasterController extends Controller
         $decoded = [];
         if (!empty($data['telegram_webhook_response'])) {
             $decoded = json_decode($data['telegram_webhook_response'], true);
-
-            \Log::info("decoded telegram data:");
-            \Log::info($decoded);
         }
         $messageData = $decoded['message']
             ?? $decoded['business_message']
@@ -4746,7 +4743,7 @@ class MasterController extends Controller
 
         $isFirstBotToRespond = Cache::add($duplicateKey, true, 5);
         $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
-        \Log::info($communicationEnabled);
+        // \Log::info($communicationEnabled);
         try {
             if (!$isFirstBotToRespond) {
                 \Log::info("Duplicate Telegram message detected - not responding again.");
@@ -4822,12 +4819,19 @@ class MasterController extends Controller
                 if (count($parts) < 2 || count($parts) > 3 || !is_numeric($parts[1])) {
                     if ($fromId == $chatId) {
                         $errorMsg = "Invalid format. Use: setcid,ACCOUNT_NUMBER\nExample: setcid,101";
-                        $this->sendMessageToTelegram(
-                            $chatId,
-                            $this->escapeMarkdown($errorMsg),
-                            null,
-                            $bot_id
-                        );
+                        if ($communicationEnabled) {
+                            return [
+                                'message'  => $errorMsg,
+                                'keyboard' => null,
+                            ];
+                        } else {
+                            $this->sendMessageToTelegram(
+                                $chatId,
+                                $this->escapeMarkdown($errorMsg),
+                                null,
+                                $bot_id
+                            );
+                        }
                     }
                     return response()->json(['status' => 'invalid_format'], 200);
                 }
@@ -4835,8 +4839,13 @@ class MasterController extends Controller
                 $accountNumber = $parts[1];
                 $partyChatId  =  $chatId;
 
-                $this->dispatchAsync(fn() => $this->linkPartyChatId($accountNumber, $partyChatId, $chatId, $bot_id), 'linkPartyChatId');
-                return response()->json(['status' => 'processing_set_command'], 200);
+                if ($communicationEnabled) {
+                    $result =  $this->linkPartyChatId($accountNumber, $partyChatId, $chatId, $bot_id);
+                    return $result;
+                } else {
+                    $this->dispatchAsync(fn() => $this->linkPartyChatId($accountNumber, $partyChatId, $chatId, $bot_id), 'linkPartyChatId');
+                    return response()->json(['status' => 'processing_set_command'], 200);
+                }
             }
 
 
@@ -4846,12 +4855,19 @@ class MasterController extends Controller
                 if (count($parts) != 3 || !is_numeric($parts[1]) || !filter_var($parts[2], FILTER_VALIDATE_EMAIL)) {
                     if ($fromId == $chatId) {
                         $errorMsg = "Invalid format. Use: setemail,ACCOUNT_NUMBER,EMAIL\nExample: setemail,101,test@example.com";
-                        $this->sendMessageToTelegram(
-                            $chatId,
-                            $this->escapeMarkdown($errorMsg),
-                            null,
-                            $bot_id
-                        );
+                        if ($communicationEnabled) {
+                            return [
+                                'message'  => $errorMsg,
+                                'keyboard' => null,
+                            ];
+                        } else {
+                            $this->sendMessageToTelegram(
+                                $chatId,
+                                $this->escapeMarkdown($errorMsg),
+                                null,
+                                $bot_id
+                            );
+                        }
                     }
                     return response()->json(['status' => 'invalid_format'], 200);
                 }
@@ -4859,12 +4875,17 @@ class MasterController extends Controller
                 $accountNumber = $parts[1];
                 $partyEmail    = $parts[2];
 
-                $this->dispatchAsync(
-                    fn() => $this->linkPartyEmail($accountNumber, $partyEmail, $chatId, $bot_id),
-                    'linkPartyEmail'
-                );
+                if ($communicationEnabled) {
+                    $result =  $this->linkPartyEmail($accountNumber, $partyEmail, $chatId, $bot_id);
+                    return $result;
+                } else {
+                    $this->dispatchAsync(
+                        fn() => $this->linkPartyEmail($accountNumber, $partyEmail, $chatId, $bot_id),
+                        'linkPartyEmail'
+                    );
 
-                return response()->json(['status' => 'processing_setemail_command'], 200);
+                    return response()->json(['status' => 'processing_setemail_command'], 200);
+                }
             }
 
             if (str_starts_with(strtolower($message), 'setwp')) {
@@ -4873,55 +4894,91 @@ class MasterController extends Controller
                 if (count($parts) != 3 || !is_numeric($parts[1]) || !preg_match('/^\+?[0-9]{8,15}$/', $parts[2])) {
                     if ($fromId == $chatId) {
                         $errorMsg = "Invalid format. Use: setwp,ACCOUNT_NUMBER,WHATSAPP_NO\nExample: setwp,101,+919876543210";
-
-                        $this->sendMessageToTelegram(
-                            $chatId,
-                            $this->escapeMarkdown($errorMsg),
-                            null,
-                            $bot_id
-                        );
+                        if ($communicationEnabled) {
+                            return [
+                                'message'  => $errorMsg,
+                                'keyboard' => null,
+                            ];
+                        } else {
+                            $this->sendMessageToTelegram(
+                                $chatId,
+                                $this->escapeMarkdown($errorMsg),
+                                null,
+                                $bot_id
+                            );
+                        }
                     }
                     return response()->json(['status' => 'invalid_format'], 200);
                 }
 
                 $accountNumber = $parts[1];
                 $partyWpNo     = $parts[2];
+                if ($communicationEnabled) {
+                    $result = $this->linkPartyWhatsapp($accountNumber, $partyWpNo, $chatId, $bot_id);
+                    return $result;
+                } else {
+                    $this->dispatchAsync(
+                        fn() => $this->linkPartyWhatsapp($accountNumber, $partyWpNo, $chatId, $bot_id),
+                        'linkPartyWhatsapp'
+                    );
 
-                $this->dispatchAsync(
-                    fn() => $this->linkPartyWhatsapp($accountNumber, $partyWpNo, $chatId, $bot_id),
-                    'linkPartyWhatsapp'
-                );
-
-                return response()->json(['status' => 'processing_setwp_command'], 200);
+                    return response()->json(['status' => 'processing_setwp_command'], 200);
+                }
             }
-
 
             if (str_starts_with(strtolower($message), 'gbal')) {
                 $parts = array_map('trim', explode(',', $message));
 
-                if (count($parts) != 2 || empty($parts[1])) {
-                    if ($fromId == $chatId) {
-                        $this->dispatchAsync(fn() => $this->getInfoByGroupSRN(null, $chatId, 1, $bot_id), 'sendMissingNameError');
+                if ($communicationEnabled) {
+                    if (count($parts) != 2 || empty($parts[1])) {
+                        if ($fromId == $chatId) {
+                            $result =  $this->getInfoByGroupSRN(null, $chatId, 1, $bot_id);
+                            return $result;
+                        }
+                    } else {
+                        $name = $parts[1];
+                        $result =  $this->getInfoByGroupSRN($name, $chatId, 1, $bot_id);
+                        return $result;
                     }
                 } else {
-                    $name = $parts[1];
-                    $this->dispatchAsync(fn() => $this->getInfoByGroupSRN($name, $chatId, 1, $bot_id), 'getInfoByGroupSRN');
-                }
+                    if (count($parts) != 2 || empty($parts[1])) {
+                        if ($fromId == $chatId) {
+                            $this->dispatchAsync(fn() => $this->getInfoByGroupSRN(null, $chatId, 1, $bot_id), 'sendMissingNameError');
+                        }
+                    } else {
+                        $name = $parts[1];
+                        $this->dispatchAsync(fn() => $this->getInfoByGroupSRN($name, $chatId, 1, $bot_id), 'getInfoByGroupSRN');
+                    }
 
-                return response()->json(['status' => 'group data sent'], 200);
+                    return response()->json(['status' => 'group data sent'], 200);
+                }
             }
 
             if (preg_match('/^(bal(ance)?)$/i', explode(',', trim($message))[0])) {
                 $parts = array_map('trim', explode(',', $message));
-                if (count($parts) != 2 || !is_numeric($parts[1])) {
-                    if ($fromId == $chatId) {
-                        $this->dispatchAsync(fn() => $this->getBalanceByChatId($chatId, null, $bot_id), 'getBalanceByChatId');
+                if ($communicationEnabled) {
+                    if (count($parts) != 2 || !is_numeric($parts[1])) {
+                        if ($fromId == $chatId) {
+                            $result = $this->getBalanceByChatId($chatId, null, $bot_id);
+                            return $result;
+                        }
+                    } else {
+                        $accNo = $parts[1];
+                        $result = $this->getBalanceByChatId($chatId, $accNo, $bot_id);
+                        return $result;
                     }
+                    return response()->json(['status' => 'balance_for_account_sent'], 200);
                 } else {
-                    $accNo = $parts[1];
-                    $this->dispatchAsync(fn() => $this->getBalanceByChatId($chatId, $accNo, $bot_id), 'getBalanceByChatId');
+                    if (count($parts) != 2 || !is_numeric($parts[1])) {
+                        if ($fromId == $chatId) {
+                            $this->dispatchAsync(fn() => $this->getBalanceByChatId($chatId, null, $bot_id), 'getBalanceByChatId');
+                        }
+                    } else {
+                        $accNo = $parts[1];
+                        $this->dispatchAsync(fn() => $this->getBalanceByChatId($chatId, $accNo, $bot_id), 'getBalanceByChatId');
+                    }
+                    return response()->json(['status' => 'balance_for_account_sent'], 200);
                 }
-                return response()->json(['status' => 'balance_for_account_sent'], 200);
             }
 
             $supportedCurrencies = ['USD', 'AED', 'INR', 'GBP', 'EUR', 'CNY', 'HKD'];
@@ -4944,25 +5001,39 @@ class MasterController extends Controller
                     }
                 }
 
-                if ($error) {
-                    if ($fromId === $chatId) {
-                        $this->dispatchAsync(
-                            fn() =>
-                            $this->getAcTxnData(null, null, $chatId, $fromId, [], 'telegram', $fromId, $error, null, null, null, $bot_id),
-                            'getAcTxnData'
-                        );
+                if ($communicationEnabled) {
+                    if ($error) {
+                        if ($fromId === $chatId) {
+                            $result =  $this->getAcTxnData(null, null, $chatId, $fromId, [], 'telegram', $fromId, $error, null, null, null, $bot_id);
+                            return $result;
+                        } else {
+                            \Log::info("Error exists, but not sending because fromId !== chatId");
+                        }
                     } else {
-                        \Log::info("Error exists, but not sending because fromId !== chatId");
+                        $result =  $this->getAcTxnData($currency, $partyAccNo, $chatId, $fromId, [], 'telegram', $fromId, null, null, null, null, $bot_id);
+                        return $result;
                     }
                 } else {
-                    $this->dispatchAsync(
-                        fn() =>
-                        $this->getAcTxnData($currency, $partyAccNo, $chatId, $fromId, [], 'telegram', $fromId, null, null, null, null, $bot_id),
-                        'getAcTxnData'
-                    );
-                }
+                    if ($error) {
+                        if ($fromId === $chatId) {
+                            $this->dispatchAsync(
+                                fn() =>
+                                $this->getAcTxnData(null, null, $chatId, $fromId, [], 'telegram', $fromId, $error, null, null, null, $bot_id),
+                                'getAcTxnData'
+                            );
+                        } else {
+                            \Log::info("Error exists, but not sending because fromId !== chatId");
+                        }
+                    } else {
+                        $this->dispatchAsync(
+                            fn() =>
+                            $this->getAcTxnData($currency, $partyAccNo, $chatId, $fromId, [], 'telegram', $fromId, null, null, null, null, $bot_id),
+                            'getAcTxnData'
+                        );
+                    }
 
-                return response()->json(['status' => $error ? 'error_handled' : 'txn_data_sent'], 200);
+                    return response()->json(['status' => $error ? 'error_handled' : 'txn_data_sent'], 200);
+                }
             }
 
             if (str_contains($message, ',')) {
@@ -4973,11 +5044,16 @@ class MasterController extends Controller
                         $missingParts = [
                             "Invalid format.\nUse exactly: INR(currency),101(debit),103(credit),1000(amount),Hello(note)"
                         ];
-                        $this->dispatchAsync(
-                            fn() => $this->processWebhookData($data, $missingParts, $bot_id),
-                            'processWebhookDataErrorHandling'
-                        );
-                        return response()->json(['status' => 'invalid_5_parts'], 200);
+                        if ($communicationEnabled) {
+                            $result = $this->processWebhookData($data, $missingParts, $bot_id);
+                            return $result;
+                        } else {
+                            $this->dispatchAsync(
+                                fn() => $this->processWebhookData($data, $missingParts, $bot_id),
+                                'processWebhookDataErrorHandling'
+                            );
+                            return response()->json(['status' => 'invalid_5_parts'], 200);
+                        }
                     }
                 }
 
@@ -4988,11 +5064,16 @@ class MasterController extends Controller
 
                 if (!in_array($currency, $supportedCurrencies, true)) {
                     $errorMessage = "Unsupported currency '$currency'. Supported: " . implode(', ', $supportedCurrencies);
-                    $this->dispatchAsync(
-                        fn() => $this->processWebhookData($data, [$errorMessage], $bot_id),
-                        'processWebhookDataErrorHandling'
-                    );
-                    return response()->json(['status' => 'invalid_currency'], 200);
+                    if ($communicationEnabled) {
+                        $result = $this->processWebhookData($data, [$errorMessage], $bot_id);
+                        return $result;
+                    } else {
+                        $this->dispatchAsync(
+                            fn() => $this->processWebhookData($data, [$errorMessage], $bot_id),
+                            'processWebhookDataErrorHandling'
+                        );
+                        return response()->json(['status' => 'invalid_currency'], 200);
+                    }
                 }
 
                 $message = implode(',', array_map('strtolower', $parts5));
@@ -5002,13 +5083,16 @@ class MasterController extends Controller
                 } elseif (isset($data['business_message'])) {
                     $data['business_message']['text'] = $message;
                 }
-
-                $this->dispatchAsync(
-                    fn() => $this->processWebhookData($data, [], $bot_id),
-                    'processWebhookData'
-                );
-
-                return response()->json(['status' => 'processed'], 200);
+                if ($communicationEnabled) {
+                    $result = $this->processWebhookData($data, [], $bot_id);
+                    return $result;
+                } else {
+                    $this->dispatchAsync(
+                        fn() => $this->processWebhookData($data, [], $bot_id),
+                        'processWebhookData'
+                    );
+                    return response()->json(['status' => 'processed'], 200);
+                }
             }
         } catch (\Throwable $e) {
             \Log::error('Exception in handleWebhook:', ['message' => $e->getMessage()]);
@@ -5059,25 +5143,17 @@ class MasterController extends Controller
     public function getAcTxnData($currency, $partyAccNo, $chatId, $fromId, $missingParts = [], $source = 'telegram', $from = null, $error = null, $g_id = null, $messageId = null, $instanceId = null, $bot_id = null)
     {
         try {
-            //\Log::info('missingParts');
-            //\Log::info($missingParts);
-            // \Log::info('final called');
-            //   \Log::info('from get');
-            //   \Log::info($from);
-            //    \Log::info('from id get');
-            //   \Log::info($fromId);
-            //    \Log::info('chatId in actxn');
-            //   \Log::info($chatId);
-            //    \Log::info('g_id get');
-            //   \Log::info($g_id);
-            // $user = DB::table('users')->where('whatsapp_user_id', $from)->first();
-            // if (!$user) {
-            //     \Log::info("Unauthorized user catched: $from. Skipping processing.");
-            //     return;
-            // }
+            $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
             if (!empty($error)) {
                 if ($source === 'telegram') {
                     \Log::info('Error caught - sending to Telegram');
+
+                    if ($communicationEnabled) {
+                        return [
+                            'message'  => $error,
+                            'keyboard' => null,
+                        ];
+                    }
                     $this->sendMessageToTelegram($chatId, $error, null, $bot_id);
                     return response()->json(['status' => 'error sent'], 200);
                 } elseif ($source === 'whatsapp') {
@@ -5086,19 +5162,6 @@ class MasterController extends Controller
                     return response()->json(['status' => 'error sent'], 200);
                 }
             }
-
-            // \Log::info( $partyAccNo);
-            // if (!empty($missingParts) && is_array($missingParts)) {
-            //     $errorMessage = implode("\n", $missingParts);
-
-            //     if ($source === 'telegram') {
-            //         $this->sendMessageToTelegram($chatId, $errorMessage);
-            //     } elseif ($source === 'whatsapp') {
-            //       \Log::info('wp entered');
-            //         $this->whatsappService->sendMessage($from, $error);
-            //     }
-            //     return;
-            // }
 
             $stringtable = "transaction_" . strtolower($currency);
             $partyTable = "party";
@@ -5111,6 +5174,12 @@ class MasterController extends Controller
             if (!$partyData) {
                 $errorMessage = "No account found for number: $partyAccNo.";
                 if ($source === 'telegram') {
+                    if ($communicationEnabled) {
+                        return [
+                            'message'  => $errorMessage,
+                            'keyboard' => null,
+                        ];
+                    }
                     $this->sendMessageToTelegram($chatId, $errorMessage, null, $bot_id);
                 } elseif ($source === 'whatsapp') {
                     $this->whatsappService->sendMessage($g_id, $errorMessage, false, $from, null, $instanceId);
@@ -5136,6 +5205,12 @@ class MasterController extends Controller
             if ($recentTransactions->isEmpty()) {
                 $errorMessage = "No recent transactions found for AC no: $partyAccNo in $currency.";
                 if ($source === 'telegram') {
+                    if ($communicationEnabled) {
+                        return [
+                            'message'  => $errorMessage,
+                            'keyboard' => null,
+                        ];
+                    }
                     $this->sendMessageToTelegram($chatId, $errorMessage, null, $bot_id);
                 } elseif ($source === 'whatsapp') {
                     $this->whatsappService->sendMessage($g_id, $errorMessage, false, $from, null, $instanceId);
@@ -5160,6 +5235,12 @@ class MasterController extends Controller
 
             // Send the response message based on the source
             if ($source === 'telegram') {
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $responseMessage,
+                        'keyboard' => null,
+                    ];
+                }
                 $this->sendMessageToTelegram($chatId, $responseMessage, null, $bot_id);
             } elseif ($source === 'whatsapp') {
                 $this->whatsappService->sendMessage($g_id, $responseMessage, false, $from, null, $instanceId);
@@ -5171,6 +5252,92 @@ class MasterController extends Controller
             \Log::error('Exception in getAcTxnData:', ['message' => $e->getMessage()]);
         }
     }
+    // public function getAcTxnData($currency, $partyAccNo, $chatId, $fromId, $missingParts = [], $source = 'telegram', $from = null, $error = null, $g_id = null, $messageId = null, $instanceId = null, $bot_id = null)
+    // {
+    //     try {
+    //         if (!empty($error)) {
+    //             if ($source === 'telegram') {
+    //                 \Log::info('Error caught - sending to Telegram');
+    //                 $this->sendMessageToTelegram($chatId, $error, null, $bot_id);
+    //                 return response()->json(['status' => 'error sent'], 200);
+    //             } elseif ($source === 'whatsapp') {
+    //                 \Log::info('Error caught - sending to WhatsApp');
+    //                 $this->whatsappService->sendMessage($from, $error, false, $from, null, $instanceId);
+    //                 return response()->json(['status' => 'error sent'], 200);
+    //             }
+    //         }
+
+    //         $stringtable = "transaction_" . strtolower($currency);
+    //         $partyTable = "party";
+
+    //         $partyData = DB::table($partyTable)
+    //             ->where('ac_number', $partyAccNo)
+    //             ->select('srn', 'party_name')
+    //             ->first();
+
+    //         if (!$partyData) {
+    //             $errorMessage = "No account found for number: $partyAccNo.";
+    //             if ($source === 'telegram') {
+    //                 $this->sendMessageToTelegram($chatId, $errorMessage, null, $bot_id);
+    //             } elseif ($source === 'whatsapp') {
+    //                 $this->whatsappService->sendMessage($g_id, $errorMessage, false, $from, null, $instanceId);
+    //             }
+    //             return;
+    //         }
+
+    //         $partySrn = $partyData->srn;
+
+    //         // Fetch recent transactions
+    //         $recentTransactions = DB::table("$stringtable as txn")
+    //             ->leftJoin("$partyTable as dr", 'txn.dr_party', '=', 'dr.srn')
+    //             ->leftJoin("$partyTable as cr", 'txn.cr_party', '=', 'cr.srn')
+    //             ->where(function ($query) use ($partySrn) {
+    //                 $query->where('txn.dr_party', $partySrn)
+    //                     ->orWhere('txn.cr_party', $partySrn);
+    //             })
+    //             ->orderBy('txn.timest', 'desc')
+    //             ->limit(5)
+    //             ->select('txn.*', 'dr.party_name as dr_name', 'cr.party_name as cr_name')
+    //             ->get();
+
+    //         if ($recentTransactions->isEmpty()) {
+    //             $errorMessage = "No recent transactions found for AC no: $partyAccNo in $currency.";
+    //             if ($source === 'telegram') {
+    //                 $this->sendMessageToTelegram($chatId, $errorMessage, null, $bot_id);
+    //             } elseif ($source === 'whatsapp') {
+    //                 $this->whatsappService->sendMessage($g_id, $errorMessage, false, $from, null, $instanceId);
+    //             }
+    //             return;
+    //         }
+
+    //         // Build the response message
+    //         $responseMessage = "*Latest Transactions for AC no of:* " . $partyAccNo . " in *" . $this->escapeMarkdownAcc($currency) . "*\n\n";
+    //         foreach ($recentTransactions as $txn) {
+    //             $txnType = ($txn->dr_party == $partySrn) ? "Debit" : "Credit";
+    //             $otherPartyName = ($txn->dr_party == $partySrn) ? ($txn->cr_name ?? "Unknown") : ($txn->dr_name ?? "Unknown");
+
+    //             $responseMessage .= "*Date:* " . $txn->timest . "\n";
+    //             $responseMessage .= "*Srn:* " . $this->escapeMarkdownAcc("{$currency}_{$txn->srn}") . "\n";
+    //             $responseMessage .= "*Txn Type:* " . $txnType . "\n";
+    //             $responseMessage .= "*Party:* " . $this->escapeMarkdownAcc($otherPartyName) . "\n";
+    //             $responseMessage .= "*Amount:* " . number_format($txn->amount, 2) . "\n";
+    //             $responseMessage .= "*Note:* " . $this->escapeMarkdownAcc($txn->note ?? 'N/A') . "\n";
+    //             $responseMessage .= "\n";
+    //         }
+
+    //         // Send the response message based on the source
+    //         if ($source === 'telegram') {
+    //             $this->sendMessageToTelegram($chatId, $responseMessage, null, $bot_id);
+    //         } elseif ($source === 'whatsapp') {
+    //             $this->whatsappService->sendMessage($g_id, $responseMessage, false, $from, null, $instanceId);
+    //             if (!empty($messageId)) {
+    //                 $this->whatsappService->deleteWhatsappMessage($messageId);
+    //             }
+    //         }
+    //     } catch (\Throwable $e) {
+    //         \Log::error('Exception in getAcTxnData:', ['message' => $e->getMessage()]);
+    //     }
+    // }
 
     public function escapeMarkdownAcc($text)
     {
@@ -5182,9 +5349,16 @@ class MasterController extends Controller
     public function handleTransaction($data, $isWebhook = false, $bot_id = null)
     {
         try {
-            $message = $data['message']['text'] ?? null;
-            $chatId = $data['message']['chat']['id'] ?? null;
-            $fromId = $data['message']['from']['id'] ?? null;
+            $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
+
+            $decoded = [];
+            if (!empty($data['telegram_webhook_response'])) {
+                $decoded = json_decode($data['telegram_webhook_response'], true);
+            }
+
+            $message = $decoded['message']['text'] ?? null;
+            $chatId = $decoded['message']['chat']['id'] ?? null;
+            $fromId = $decoded['message']['from']['id'] ?? null;
             \Log::info('Telegram Message Received in main fn', [
                 'message' => $message,
                 'chat_id' => $chatId,
@@ -5198,19 +5372,20 @@ class MasterController extends Controller
 
             $user = DB::table('users')->where('telegram_user_id', $fromId)->first();
             if (!$user) {
-                //\Log::info("Unauthorized user: $fromId. Skipping processing.");
+                // \Log::info("Unauthorized user: $fromId. Skipping processing.");
                 //return;
             }
 
             $userId = $user ? $user->id : 1;
-
             $parts = $isWebhook ? array_map('trim', explode(',', $message, 5)) : array_map('trim', explode(',', $message, 4));
             if (count($parts) < ($isWebhook ? 5 : 4)) {
                 \Log::info('Invalid message format');
                 return;
             }
 
+
             if ($isWebhook) {
+                \Log::info("user_id");
                 $type = $parts[0];
                 $dr_party = (float) $parts[1];
                 $cr_party = (float) $parts[2];
@@ -5225,7 +5400,7 @@ class MasterController extends Controller
                 $cr_wpchatId = DB::table('party')->where('srn', $crid)->value('whatsapp_chat_id');
 
                 if (!$drid || !$crid) {
-                    //\Log::error('One of the parties is missing.');
+                    \Log::error('One of the parties is missing.');
                     return;
                 }
             } else {
@@ -5252,27 +5427,44 @@ class MasterController extends Controller
             }
 
             $stringtable = "transaction_$type";
+
             //\Log::info("Transaction data: Type=$type, CR=$crid, DR=$drid, Amount=$tras_amount, Note=$note");
 
             // Check for recent transactions
-            $recentTransaction = DB::table($stringtable)
-                ->where(function ($query) use ($drid, $crid) {
-                    $query->where('dr_party', $drid)->where('cr_party', $crid)
-                        ->orWhere('dr_party', $crid)->where('cr_party', $drid);
-                })
+
+            $recentTransaction = PendingTransaction::where(function ($query) use ($drid, $crid) {
+                $query->where('dr_party', $drid)->where('cr_party', $crid)
+                    ->orWhere('dr_party', $crid)->where('cr_party', $drid);
+            })
                 // ->where('user_id',$userId)
-                ->where('amount', $tras_amount)
+                ->where('tr_amount', $tras_amount)
                 ->where('timest', '>=', now()->subMinutes(10))
                 ->first();
-
+            // $recentTransaction = DB::table($stringtable)
+            //     ->where(function ($query) use ($drid, $crid) {
+            //         $query->where('dr_party', $drid)->where('cr_party', $crid)
+            //             ->orWhere('dr_party', $crid)->where('cr_party', $drid);
+            //     })
+            //     // ->where('user_id',$userId)
+            //     ->where('amount', $tras_amount)
+            //     ->where('timest', '>=', now()->subMinutes(10))
+            //     ->first();
             if ($recentTransaction) {
                 $timePassed = now()->diffInMinutes(Carbon::parse($recentTransaction->timest));
                 if ($timePassed < 10) {
                     $timeRemaining = 10 + $timePassed;
                     $timeRemainingFormatted = (int) $timeRemaining;
+
+                    $msg = "Please wait for {$timeRemainingFormatted} minutes before sending another same transaction.";
+                    if ($communicationEnabled) {
+                        return [
+                            'message'  => $msg,
+                            'keyboard' => null,
+                        ];
+                    }
                     $this->sendMessageToTelegram(
                         $chatId,
-                        "Please wait for {$timeRemainingFormatted} minutes before sending another same transaction.",
+                        $msg,
                         null,
                         $bot_id
                     );
@@ -5286,29 +5478,8 @@ class MasterController extends Controller
             $crRemain = round($crdata) + round($tras_amount);
             $date = now()->format('Y-m-d H:i:s');
 
-            // \Log::info("Transaction Details telegram", [
-            //     'drid' => $drid,
-            //     'crid' => $crid,
-            //     'drdata' => $drdata,
-            //     'crdata' => $crdata,
-            //     'tras_amount' => $tras_amount,
-            //     'drRemain' => $drRemain,
-            //     'crRemain' => $crRemain,
-            //     'date' => $date
-            // ]);
 
             if ($drid && $crid && $tras_amount > 0 && $note) {
-                // $transactionData = [
-                //     'timest' => $date,
-                //     'user_id' => $userId,
-                //     'dr_party' => $drid,
-                //     'cr_party' => $crid,
-                //     'amount' => $tras_amount,
-                //     'note' => $note,
-                //     'dr_party_balance' => $drRemain,
-                //     'cr_party_balance' => $crRemain,
-                //     'info' => ($data['trans_type'] ?? '') === 'commission' ? 5 : 0,
-                // ];
 
                 $pendingTransaction = PendingTransaction::create([
                     'user_id'       => $userId,
@@ -5321,14 +5492,8 @@ class MasterController extends Controller
                     'long_note'     => $longNotes ?? '',
                     'attachment'    => $storedFileName ?? null,
                     'timest'        => $date,
-                    // 'include_attachment' => $includeAttachment,
                 ]);
                 $insertID =  $pendingTransaction->id;
-
-
-                // $insertID = DB::table($stringtable)->insertGetId($transactionData);
-                //\Log::info('transactionData:', $transactionData);
-                //\Log::info('insertID: ' . $insertID);
 
                 $srn = $insertID ? "p{$type}_{$insertID}" : '';
 
@@ -5336,6 +5501,12 @@ class MasterController extends Controller
                 $responseMessage .= $srn ? "Srn: *$srn*\n" : "Type: *$type*\n";
                 $responseMessage .= "Debit Party: *$dr_party*\nCredit Party: *$cr_party*\nAmount: *$tras_amount*\nNote: *$note*";
 
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $responseMessage,
+                        'keyboard' => null,
+                    ];
+                }
                 $this->sendMessageToTelegram($chatId, $responseMessage, null, $bot_id);
                 // $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, $bot_id);
                 // $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, $bot_id);
@@ -5353,6 +5524,180 @@ class MasterController extends Controller
         }
     }
 
+    // public function handleTransaction($data, $isWebhook = false, $bot_id = null)
+    // {
+    //     try {
+    //         $message = $data['message']['text'] ?? null;
+    //         $chatId = $data['message']['chat']['id'] ?? null;
+    //         $fromId = $data['message']['from']['id'] ?? null;
+    //         \Log::info('Telegram Message Received in main fn', [
+    //             'message' => $message,
+    //             'chat_id' => $chatId,
+    //             'from_id' => $fromId,
+    //         ]);
+
+    //         if (!$message) {
+    //             \Log::info('No message received');
+    //             return;
+    //         }
+
+    //         $user = DB::table('users')->where('telegram_user_id', $fromId)->first();
+    //         if (!$user) {
+    //             //\Log::info("Unauthorized user: $fromId. Skipping processing.");
+    //             //return;
+    //         }
+
+    //         $userId = $user ? $user->id : 1;
+
+    //         $parts = $isWebhook ? array_map('trim', explode(',', $message, 5)) : array_map('trim', explode(',', $message, 4));
+    //         if (count($parts) < ($isWebhook ? 5 : 4)) {
+    //             \Log::info('Invalid message format');
+    //             return;
+    //         }
+
+    //         if ($isWebhook) {
+    //             $type = $parts[0];
+    //             $dr_party = (float) $parts[1];
+    //             $cr_party = (float) $parts[2];
+    //             $tras_amount = (float) $parts[3];
+    //             $note = $parts[4];
+    //             $drid = DB::table('party')->where('ac_number', $dr_party)->value('srn') ?? null;
+    //             $crid = DB::table('party')->where('ac_number', $cr_party)->value('srn') ?? null;
+
+    //             $dr_chatId = DB::table('party')->where('srn', $drid)->value('chat_id');
+    //             $cr_chatId = DB::table('party')->where('srn', $crid)->value('chat_id');
+    //             $dr_wpchatId = DB::table('party')->where('srn', $drid)->value('whatsapp_chat_id');
+    //             $cr_wpchatId = DB::table('party')->where('srn', $crid)->value('whatsapp_chat_id');
+
+    //             if (!$drid || !$crid) {
+    //                 //\Log::error('One of the parties is missing.');
+    //                 return;
+    //             }
+    //         } else {
+    //             $currencyType = $parts[0];
+    //             $transactionType = strtolower(substr($currencyType, 0, 2));
+    //             $type = substr($currencyType, 2);
+    //             $second_party = (float) $parts[1];
+    //             $tras_amount = (float) $parts[2];
+    //             $note = $parts[3];
+
+    //             $party = DB::table('party')->where('chat_id', $chatId)->select('srn', 'ac_number')->first();
+    //             $second_party = DB::table('party')->where('ac_number', $second_party)->select('srn', 'ac_number')->first();
+
+    //             if (!$party || !$second_party) {
+    //                 //\Log::error('One of the parties is missing.');
+    //                 return;
+    //             }
+
+    //             $drid = ($transactionType === 'cr') ? $second_party->srn : $party->srn;
+    //             $crid = ($transactionType === 'cr') ? $party->srn : $second_party->srn;
+
+    //             $dr_party = $party->ac_number;
+    //             $cr_party = $second_party->ac_number;
+    //         }
+
+    //         $stringtable = "transaction_$type";
+    //         //\Log::info("Transaction data: Type=$type, CR=$crid, DR=$drid, Amount=$tras_amount, Note=$note");
+
+    //         // Check for recent transactions
+    //         $recentTransaction = DB::table($stringtable)
+    //             ->where(function ($query) use ($drid, $crid) {
+    //                 $query->where('dr_party', $drid)->where('cr_party', $crid)
+    //                     ->orWhere('dr_party', $crid)->where('cr_party', $drid);
+    //             })
+    //             // ->where('user_id',$userId)
+    //             ->where('amount', $tras_amount)
+    //             ->where('timest', '>=', now()->subMinutes(10))
+    //             ->first();
+
+    //         if ($recentTransaction) {
+    //             $timePassed = now()->diffInMinutes(Carbon::parse($recentTransaction->timest));
+    //             if ($timePassed < 10) {
+    //                 $timeRemaining = 10 + $timePassed;
+    //                 $timeRemainingFormatted = (int) $timeRemaining;
+    //                 $this->sendMessageToTelegram(
+    //                     $chatId,
+    //                     "Please wait for {$timeRemainingFormatted} minutes before sending another same transaction.",
+    //                     null,
+    //                     $bot_id
+    //                 );
+    //                 return ['status' => 'success'];
+    //             }
+    //         }
+
+    //         $drdata = $this->checkAmount($type, $drid);
+    //         $crdata = $this->checkAmount($type, $crid);
+    //         $drRemain = round($drdata) - round($tras_amount);
+    //         $crRemain = round($crdata) + round($tras_amount);
+    //         $date = now()->format('Y-m-d H:i:s');
+
+    //         // \Log::info("Transaction Details telegram", [
+    //         //     'drid' => $drid,
+    //         //     'crid' => $crid,
+    //         //     'drdata' => $drdata,
+    //         //     'crdata' => $crdata,
+    //         //     'tras_amount' => $tras_amount,
+    //         //     'drRemain' => $drRemain,
+    //         //     'crRemain' => $crRemain,
+    //         //     'date' => $date
+    //         // ]);
+
+    //         if ($drid && $crid && $tras_amount > 0 && $note) {
+    //             // $transactionData = [
+    //             //     'timest' => $date,
+    //             //     'user_id' => $userId,
+    //             //     'dr_party' => $drid,
+    //             //     'cr_party' => $crid,
+    //             //     'amount' => $tras_amount,
+    //             //     'note' => $note,
+    //             //     'dr_party_balance' => $drRemain,
+    //             //     'cr_party_balance' => $crRemain,
+    //             //     'info' => ($data['trans_type'] ?? '') === 'commission' ? 5 : 0,
+    //             // ];
+
+    //             $pendingTransaction = PendingTransaction::create([
+    //                 'user_id'       => $userId,
+    //                 'dr_party'      => $drid,
+    //                 'cr_party'      => $crid,
+    //                 'currency' => strtoupper($type),
+    //                 'tr_amount'     => $tras_amount,
+    //                 'status'        => 'pending',
+    //                 'note'          => $note ?? '',
+    //                 'long_note'     => $longNotes ?? '',
+    //                 'attachment'    => $storedFileName ?? null,
+    //                 'timest'        => $date,
+    //                 // 'include_attachment' => $includeAttachment,
+    //             ]);
+    //             $insertID =  $pendingTransaction->id;
+
+
+    //             // $insertID = DB::table($stringtable)->insertGetId($transactionData);
+    //             //\Log::info('transactionData:', $transactionData);
+    //             //\Log::info('insertID: ' . $insertID);
+
+    //             $srn = $insertID ? "p{$type}_{$insertID}" : '';
+
+    //             $responseMessage = "Date: *$date*\n";
+    //             $responseMessage .= $srn ? "Srn: *$srn*\n" : "Type: *$type*\n";
+    //             $responseMessage .= "Debit Party: *$dr_party*\nCredit Party: *$cr_party*\nAmount: *$tras_amount*\nNote: *$note*";
+
+    //             $this->sendMessageToTelegram($chatId, $responseMessage, null, $bot_id);
+    //             // $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, $bot_id);
+    //             // $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, $bot_id);
+    //             // $this->whatsappService->sendMessage($dr_wpchatId, "Debit Notification:\n" . $responseMessage, false, $dr_wpchatId);
+    //             // $this->whatsappService->sendMessage($cr_wpchatId, "Credit Notification:\n" . $responseMessage, false, $cr_wpchatId);
+    //             return ['status' => 'success'];
+    //         }
+    //     } catch (\Exception $e) {
+    //         \Log::error('Error in handleTransaction:', [
+    //             'message' => $e->getMessage(),
+    //             'file' => $e->getFile(),
+    //             'line' => $e->getLine(),
+    //             'trace' => $e->getTraceAsString(),
+    //         ]);
+    //     }
+    // }
+
     public function storeTransactionData($data)
     {
         return $this->handleTransaction($data, false);
@@ -5362,8 +5707,16 @@ class MasterController extends Controller
     {
         $chatId = $data['message']['chat']['id'] ?? null;
         try {
+            $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
             if (!empty($missingParts)) {
                 $missingPartsMessage = implode(', ', $missingParts);
+                // \Log::info($missingPartsMessage);
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $missingPartsMessage,
+                        'keyboard' => null,
+                    ];
+                }
                 $this->sendMessageToTelegram($chatId, $missingPartsMessage, null, $bot_id);
                 return;
             }
@@ -5438,7 +5791,7 @@ class MasterController extends Controller
 
     public function getInfoByName($data, $chatId, $page = 1, $bot_id)
     {
-        \Log::info("called getInfoByName");
+        // \Log::info("called getInfoByName");
         try {
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
@@ -5524,14 +5877,80 @@ class MasterController extends Controller
         }
     }
 
+    // public function linkPartyChatId($accountNumber, $partyChatId, $chatId, $bot_id)
+    // {
+    //     try {
+
+    //         $party = DB::table('party')->where('ac_number', $accountNumber)->first();
+
+    //         if (!$party) {
+    //             $errorMsg = "Party account **{$accountNumber}** does not exist.";
+    //             $this->sendMessageToTelegram(
+    //                 $chatId,
+    //                 $this->escapeMarkdown($errorMsg),
+    //                 null,
+    //                 $bot_id
+    //             );
+    //             return;
+    //         }
+
+    //         $exists = DB::table('party')
+    //             ->where('chat_id', $partyChatId)
+    //             ->where('ac_number', '!=', $accountNumber)
+    //             ->exists();
+
+    //         // if ($exists) {
+    //         //     $errorMsg = "The chat ID **{$partyChatId}** is already linked with another account.";
+    //         //     $this->sendMessageToTelegram(
+    //         //         $chatId,
+    //         //         $this->escapeMarkdown($errorMsg),
+    //         //         null,
+    //         //         $bot_id
+    //         //     );
+    //         //     return;
+    //         // }
+
+    //         DB::table('party')->updateOrInsert(
+    //             ['ac_number' => $accountNumber],
+    //             ['chat_id' => $partyChatId, 'updated_at' => now()]
+    //         );
+
+    //         $successMsg = "Party account **{$accountNumber}** successfully linked with chat ID **{$partyChatId}**";
+    //         $this->sendMessageToTelegram(
+    //             $chatId,
+    //             $this->escapeMarkdown($successMsg),
+    //             null,
+    //             $bot_id
+    //         );
+    //     } catch (\Exception $e) {
+    //         \Log::error("Error linking party chat: " . $e->getMessage());
+
+    //         $errorMsg = "Failed to link party account. Please try again later.";
+    //         $this->sendMessageToTelegram(
+    //             $chatId,
+    //             $this->escapeMarkdown($errorMsg),
+    //             null,
+    //             $bot_id
+    //         );
+    //     }
+    // }
+
     public function linkPartyChatId($accountNumber, $partyChatId, $chatId, $bot_id)
     {
         try {
+            $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
             $party = DB::table('party')->where('ac_number', $accountNumber)->first();
 
             if (!$party) {
                 $errorMsg = "Party account **{$accountNumber}** does not exist.";
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $errorMsg,
+                        'keyboard' => null,
+                    ];
+                }
+
                 $this->sendMessageToTelegram(
                     $chatId,
                     $this->escapeMarkdown($errorMsg),
@@ -5563,6 +5982,14 @@ class MasterController extends Controller
             );
 
             $successMsg = "Party account **{$accountNumber}** successfully linked with chat ID **{$partyChatId}**";
+
+            if ($communicationEnabled) {
+                return [
+                    'message'  => $successMsg,
+                    'keyboard' => null,
+                ];
+            }
+
             $this->sendMessageToTelegram(
                 $chatId,
                 $this->escapeMarkdown($successMsg),
@@ -5573,6 +6000,14 @@ class MasterController extends Controller
             \Log::error("Error linking party chat: " . $e->getMessage());
 
             $errorMsg = "Failed to link party account. Please try again later.";
+
+            if ($communicationEnabled) {
+                return [
+                    'message'  => $errorMsg,
+                    'keyboard' => null,
+                ];
+            }
+
             $this->sendMessageToTelegram(
                 $chatId,
                 $this->escapeMarkdown($errorMsg),
@@ -5585,10 +6020,19 @@ class MasterController extends Controller
     public function linkPartyEmail($accountNumber, $partyEmail, $chatId, $bot_id)
     {
         try {
+            $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
+
             $party = DB::table('party')->where('ac_number', $accountNumber)->first();
 
             if (!$party) {
                 $errorMsg = "Party account **{$accountNumber}** does not exist.";
+
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $errorMsg,
+                        'keyboard' => null,
+                    ];
+                }
                 $this->sendMessageToTelegram(
                     $chatId,
                     $this->escapeMarkdown($errorMsg),
@@ -5605,6 +6049,12 @@ class MasterController extends Controller
 
             if ($exists) {
                 $errorMsg = "The email **{$partyEmail}** is already linked with another account.";
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $errorMsg,
+                        'keyboard' => null,
+                    ];
+                }
                 $this->sendMessageToTelegram(
                     $chatId,
                     $this->escapeMarkdown($errorMsg),
@@ -5663,6 +6113,14 @@ class MasterController extends Controller
             Mail::to($partyEmail)->send(new EmailAddedConfirmation($partyEmail, $token));
 
             $successMsg = "Party account **{$accountNumber}** successfully linked with email **{$partyEmail}**\nA confirmation email has been sent.";
+
+            if ($communicationEnabled) {
+                return [
+                    'message'  => $successMsg,
+                    'keyboard' => null,
+                ];
+            }
+
             $this->sendMessageToTelegram(
                 $chatId,
                 $this->escapeMarkdown($successMsg),
@@ -5673,6 +6131,14 @@ class MasterController extends Controller
             \Log::error("Error linking party email: " . $e->getMessage());
 
             $errorMsg = "Failed to link party account email. Please try again later.";
+
+            if ($communicationEnabled) {
+                return [
+                    'message'  => $errorMsg,
+                    'keyboard' => null,
+                ];
+            }
+
             $this->sendMessageToTelegram(
                 $chatId,
                 $this->escapeMarkdown($errorMsg),
@@ -5685,8 +6151,16 @@ class MasterController extends Controller
     public function linkPartyWhatsapp($accountNumber, $partyWpNo, $chatId, $bot_id)
     {
         try {
+            $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
+
             if (!preg_match('/^\+[1-9][0-9]{7,14}$/', $partyWpNo)) {
                 $errorMsg = "Invalid WhatsApp number format. Please include country code.\nExample: +91123456879";
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $errorMsg,
+                        'keyboard' => null,
+                    ];
+                }
                 $this->sendMessageToTelegram(
                     $chatId,
                     $this->escapeMarkdown($errorMsg),
@@ -5700,6 +6174,14 @@ class MasterController extends Controller
 
             if (!$party) {
                 $errorMsg = "Party account **{$accountNumber}** does not exist.";
+
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $errorMsg,
+                        'keyboard' => null,
+                    ];
+                }
+
                 $this->sendMessageToTelegram(
                     $chatId,
                     $this->escapeMarkdown($errorMsg),
@@ -5717,6 +6199,14 @@ class MasterController extends Controller
 
             if ($exists) {
                 $errorMsg = "The WhatsApp number **{$partyWpNo}** is already linked with another account.";
+
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $errorMsg,
+                        'keyboard' => null,
+                    ];
+                }
+
                 $this->sendMessageToTelegram(
                     $chatId,
                     $this->escapeMarkdown($errorMsg),
@@ -5732,6 +6222,14 @@ class MasterController extends Controller
             );
 
             $successMsg = "Party account **{$accountNumber}** successfully linked with WhatsApp number **{$partyWpNo}**";
+
+            if ($communicationEnabled) {
+                return [
+                    'message'  => $successMsg,
+                    'keyboard' => null,
+                ];
+            }
+
             $this->sendMessageToTelegram(
                 $chatId,
                 $this->escapeMarkdown($successMsg),
@@ -5756,10 +6254,17 @@ class MasterController extends Controller
             }
         } catch (\Exception $e) {
             \Log::error("Error linking party WhatsApp: " . $e->getMessage());
+            $errorMsg = "Failed to link party WhatsApp number. Please try again later.";
+            if ($communicationEnabled) {
+                return [
+                    'message'  => $errorMsg,
+                    'keyboard' => null,
+                ];
+            }
 
             $this->sendMessageToTelegram(
                 $chatId,
-                $this->escapeMarkdown("Failed to link party WhatsApp number. Please try again later."),
+                $this->escapeMarkdown($errorMsg),
                 null,
                 $bot_id
             );
@@ -6270,8 +6775,19 @@ class MasterController extends Controller
     public function getBalanceByChatId($chatId, $accNo = null, $bot_id = null)
     {
         try {
+            $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
+
             if (!$accNo) {
-                $this->sendMessageToTelegram($chatId, "Please include an account number after 'balance or bal' or add coma(,). For example: balance,000", null, $bot_id);
+                $msg = "Please include an account number after 'balance or bal' or add coma(,). For example: balance,000";
+
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $msg,
+                        'keyboard' => null,
+                    ];
+                }
+
+                $this->sendMessageToTelegram($chatId, $msg, null, $bot_id);
                 return;
             }
             if ($accNo) {
@@ -6287,7 +6803,15 @@ class MasterController extends Controller
             }
 
             if (!$party) {
-                $this->sendMessageToTelegram($chatId, "No balance found for this account.", null, $bot_id);
+                $msg = "No balance found for this account.";
+                if ($communicationEnabled) {
+
+                    return [
+                        'message'  => $msg,
+                        'keyboard' => null,
+                    ];
+                }
+                $this->sendMessageToTelegram($chatId, $msg, null, $bot_id);
                 return;
             }
 
@@ -6320,9 +6844,24 @@ class MasterController extends Controller
                 }
             }
             if ($hasBalance) {
+
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $balanceMessage,
+                        'keyboard' => null,
+                    ];
+                }
                 $this->sendMessageToTelegram($chatId, $balanceMessage, null, $bot_id);
             } else {
                 $balanceMessage = "*Account $party->ac_number All Currency Balance 0*\n";
+
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $balanceMessage,
+                        'keyboard' => null,
+                    ];
+                }
+
                 $this->sendMessageToTelegram($chatId, $balanceMessage, null, $bot_id);
             }
         } catch (\Exception $e) {
@@ -6330,6 +6869,69 @@ class MasterController extends Controller
             //$this->sendMessageToTelegram($chatId, "Error fetching balance. Please try again.");
         }
     }
+    // public function getBalanceByChatId($chatId, $accNo = null, $bot_id = null)
+    // {
+    //     try {
+    //         if (!$accNo) {
+    //             $this->sendMessageToTelegram($chatId, "Please include an account number after 'balance or bal' or add coma(,). For example: balance,000", null, $bot_id);
+    //             return;
+    //         }
+    //         if ($accNo) {
+    //             $party = DB::table('party')
+    //                 ->where('ac_number', $accNo)
+    //                 ->select('srn', 'ac_number', 'chat_id')
+    //                 ->first();
+    //         } else {
+    //             $party = DB::table('party')
+    //                 ->where('chat_id', $chatId)
+    //                 ->select('srn', 'ac_number')
+    //                 ->first();
+    //         }
+
+    //         if (!$party) {
+    //             $this->sendMessageToTelegram($chatId, "No balance found for this account.", null, $bot_id);
+    //             return;
+    //         }
+
+    //         $stringtable = config('global.transction_type_list');
+    //         $balanceMessage = "*Account $party->ac_number All Currency Balance:*\n";
+    //         $hasBalance = false;
+
+    //         foreach ($stringtable as $table_type) {
+    //             $transaction = DB::table("transaction_$table_type")
+    //                 ->where(function ($query) use ($party) {
+    //                     $query->where('dr_party', $party->srn)
+    //                         ->orWhere('cr_party', $party->srn);
+    //                 })
+    //                 ->orderBy('srn', 'DESC')
+    //                 ->first();
+
+    //             if ($transaction) {
+    //                 if ($transaction->dr_party == $party->srn) {
+    //                     $balance = $transaction->dr_party_balance;
+    //                 } elseif ($transaction->cr_party == $party->srn) {
+    //                     $balance = $transaction->cr_party_balance;
+    //                 } else {
+    //                     $balance = 0;
+    //                 }
+
+    //                 if ($balance !== 0) {
+    //                     $balanceMessage .= "*{$table_type}:*   {$balance}\n";
+    //                     $hasBalance = true;
+    //                 }
+    //             }
+    //         }
+    //         if ($hasBalance) {
+    //             $this->sendMessageToTelegram($chatId, $balanceMessage, null, $bot_id);
+    //         } else {
+    //             $balanceMessage = "*Account $party->ac_number All Currency Balance 0*\n";
+    //             $this->sendMessageToTelegram($chatId, $balanceMessage, null, $bot_id);
+    //         }
+    //     } catch (\Exception $e) {
+    //         \Log::error('Error fetching balance:', ['message' => $e->getMessage()]);
+    //         //$this->sendMessageToTelegram($chatId, "Error fetching balance. Please try again.");
+    //     }
+    // }
 
     public function getWebhookData()
     {
@@ -6352,12 +6954,16 @@ class MasterController extends Controller
 
     public function sendMessageToTelegram($chatId, $message, $inlineKeyboard = null, $bot_id = 'bot_1', $fileUrl = null)
     {
+        $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
+
+        // \Log::info("sendMessageToTelegram called");
         if (empty($chatId)) {
             \Log::info("Skipping Telegram message: Empty chat ID.");
             return;
         }
 
         // Fetch token from config instead of env
+        $botToken = null;
         $botToken = config("services.telegram.bots.$bot_id.token");
         if (empty($botToken)) {
             \Log::error("Telegram bot token missing for {$bot_id}");
@@ -6392,6 +6998,7 @@ class MasterController extends Controller
             $response = null;
 
             try {
+                $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
                 if (!empty($fileUrl)) {
                     $fileContent = null;
                     $fileName = null;
@@ -6432,7 +7039,17 @@ class MasterController extends Controller
                     if ($inlineKeyboard) {
                         $data['reply_markup'] = json_encode($inlineKeyboard);
                     }
+                    // \Log::info($data);
 
+                    // if ($communicationEnabled) {
+                    //     \Log::info("called here when call");
+                    //     $responseData = [
+                    //         'message'  => $data['text'],
+                    //         'keyboard' => $data['parse_mode'],
+                    //     ];
+                    //     return; // end callback
+                    //     \Log::info("called7");
+                    // }
                     $response = Http::post("https://api.telegram.org/bot{$botToken}/sendMessage", $data);
                 }
             } catch (\Exception $e) {
@@ -7302,16 +7919,16 @@ class MasterController extends Controller
     {
         try {
 
-            \Log::info('setWPByWP called', [
-                'data'       => $data,
-                'from'       => $from,
-                'to'         => $to,
-                'error'      => $error,
-                'messageId'  => $messageId,
-                'toNo'       => $toNo,
-                'instanceId' => $instanceId,
-                'timestamp'  => now(),
-            ]);
+            // \Log::info('setWPByWP called', [
+            //     'data'       => $data,
+            //     'from'       => $from,
+            //     'to'         => $to,
+            //     'error'      => $error,
+            //     'messageId'  => $messageId,
+            //     'toNo'       => $toNo,
+            //     'instanceId' => $instanceId,
+            //     'timestamp'  => now(),
+            // ]);
             if (!empty($error)) {
                 $this->whatsappService->sendMessage($from, $error, false, $from, $toNo, $instanceId);
                 return;
@@ -8027,8 +8644,20 @@ class MasterController extends Controller
     public function getInfoByGroupSRN($data, $chatId, $page = 1, $bot_id = null)
     {
         try {
+            $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
+
             if (empty($data)) {
-                $this->sendMessageToTelegram($chatId, "Invalid format. Use: gbal,123456", null, $bot_id);
+
+                $msg = "Invalid format. Use: gbal,123456";
+
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $msg,
+                        'keyboard' => null,
+                    ];
+                }
+
+                $this->sendMessageToTelegram($chatId, $msg, null, $bot_id);
                 return;
             }
 
@@ -8044,7 +8673,16 @@ class MasterController extends Controller
                 ->first();
 
             if (!$group) {
-                $this->sendMessageToTelegram($chatId, "Group not found or not linked to Telegram/WhatsApp.", null, $bot_id);
+
+                $msg = "Group not found or not linked to Telegram/WhatsApp.";
+
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $msg,
+                        'keyboard' => null,
+                    ];
+                }
+                $this->sendMessageToTelegram($chatId, $msg, null, $bot_id);
                 return;
             }
 
@@ -8152,6 +8790,12 @@ class MasterController extends Controller
                 $inlineKeyboard['inline_keyboard'][] = $paginationButtons;
             }
 
+            if ($communicationEnabled) {
+                return [
+                    'message'  => $finalMessage,
+                    'keyboard' => $inlineKeyboard,
+                ];
+            }
             // Step 6: Send final message
             $this->sendMessageToTelegram($chatId, $finalMessage, $inlineKeyboard, $bot_id);
 
@@ -8161,10 +8805,147 @@ class MasterController extends Controller
         }
     }
 
+    // public function getInfoByGroupSRN($data, $chatId, $page = 1, $bot_id = null)
+    // {
+    //     try {
+    //         if (empty($data)) {
+    //             $this->sendMessageToTelegram($chatId, "Invalid format. Use: gbal,123456", null, $bot_id);
+    //             return;
+    //         }
+
+    //         $limit = 10;
+    //         $offset = ($page - 1) * $limit;
+
+    //         $group = DB::table('groups')
+    //             ->where('id', $data)
+    //             ->where(function ($query) {
+    //                 $query->whereNotNull('chat_id')
+    //                     ->orWhereNotNull('whatsapp_chat_id');
+    //             })
+    //             ->first();
+
+    //         if (!$group) {
+    //             $this->sendMessageToTelegram($chatId, "Group not found or not linked to Telegram/WhatsApp.", null, $bot_id);
+    //             return;
+    //         }
+
+    //         $stringtable = config('global.transction_type_list');
+
+    //         // Step 1: Get all parties under this group
+    //         $allParties = DB::table('party')
+    //             ->where('group_id', $data)
+    //             ->get();
+
+    //         $balancedParties = [];
+
+    //         // Step 2: Filter parties with balance
+    //         foreach ($allParties as $party) {
+    //             $hasBalance = false;
+    //             foreach ($stringtable as $table_type) {
+    //                 $transaction = DB::table("transaction_{$table_type}")
+    //                     ->where(function ($query) use ($party) {
+    //                         $query->where('dr_party', $party->srn)
+    //                             ->orWhere('cr_party', $party->srn);
+    //                     })
+    //                     ->orderBy('srn', 'DESC')
+    //                     ->first();
+
+    //                 if ($transaction) {
+    //                     $balance = 0;
+    //                     if ($transaction->dr_party == $party->srn) {
+    //                         $balance = $transaction->dr_party_balance;
+    //                     } elseif ($transaction->cr_party == $party->srn) {
+    //                         $balance = $transaction->cr_party_balance;
+    //                     }
+
+    //                     if ($balance != 0) {
+    //                         $hasBalance = true;
+    //                         break; // No need to check other tables
+    //                     }
+    //                 }
+    //             }
+
+    //             if ($hasBalance) {
+    //                 $balancedParties[] = $party;
+    //             }
+    //         }
+
+    //         $totalBalanced = count($balancedParties);
+
+    //         // Step 3: Paginate the filtered list
+    //         $paginatedParties = array_slice($balancedParties, $offset, $limit);
+
+    //         if (empty($paginatedParties)) {
+    //             return; // No message if no balanced parties to show
+    //         }
+
+    //         // Step 4: Generate message
+    //         $finalMessage = "*Group Parties Balance (Page {$page}):*\n\n";
+
+    //         foreach ($paginatedParties as $party) {
+    //             $balanceMessage = "*{$party->party_name}* (Acc: `{$party->ac_number}`):\n";
+
+    //             foreach ($stringtable as $table_type) {
+    //                 $transaction = DB::table("transaction_{$table_type}")
+    //                     ->where(function ($query) use ($party) {
+    //                         $query->where('dr_party', $party->srn)
+    //                             ->orWhere('cr_party', $party->srn);
+    //                     })
+    //                     ->orderBy('srn', 'DESC')
+    //                     ->first();
+
+    //                 if ($transaction) {
+    //                     $balance = 0;
+    //                     if ($transaction->dr_party == $party->srn) {
+    //                         $balance = $transaction->dr_party_balance;
+    //                     } elseif ($transaction->cr_party == $party->srn) {
+    //                         $balance = $transaction->cr_party_balance;
+    //                     }
+
+    //                     if ($balance != 0) {
+    //                         $balanceMessage .= "• *{$table_type}:* {$balance}\n";
+    //                     }
+    //                 }
+    //             }
+
+    //             $finalMessage .= $balanceMessage . "\n";
+    //         }
+
+    //         // Step 5: Pagination Buttons
+    //         $inlineKeyboard = ['inline_keyboard' => []];
+    //         $paginationButtons = [];
+
+    //         if ($offset > 0) {
+    //             $paginationButtons[] = [
+    //                 'text' => '⬅️ Previous',
+    //                 'callback_data' => "group_page:" . ($page - 1) . ":$data:" . ($bot_id ?? '')
+    //             ];
+    //         }
+
+    //         if (($offset + $limit) < $totalBalanced) {
+    //             $paginationButtons[] = [
+    //                 'text' => 'Next ➡️',
+    //                 'callback_data' => "group_page:" . ($page + 1) . ":$data:" . ($bot_id ?? '')
+    //             ];
+    //         }
+
+    //         if (!empty($paginationButtons)) {
+    //             $inlineKeyboard['inline_keyboard'][] = $paginationButtons;
+    //         }
+
+    //         // Step 6: Send final message
+    //         $this->sendMessageToTelegram($chatId, $finalMessage, $inlineKeyboard, $bot_id);
+
+    //         \Log::info("Group $data - Page $page: Total parties in group = " . count($allParties) . ", balanced = $totalBalanced, shown = " . count($paginatedParties));
+    //     } catch (\Exception $e) {
+    //         \Log::error('Error in getInfoByGroupSRN: ' . $e->getMessage());
+    //     }
+    // }
+
     //for whatsapp command
     public function getGroupInfoBySRN($data, $from, $to, $error = null, $messageId = null, $instanceId = null)
     {
-        \Log::info('called in getGroupInfoBySRN');
+        // \Log::info('called in getGroupInfoBySRN');
 
         if (!empty($error)) {
             $this->whatsappService->sendMessage($from, $error, false, $from, null, $instanceId);

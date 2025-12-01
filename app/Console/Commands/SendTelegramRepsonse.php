@@ -20,7 +20,15 @@ class SendTelegramRepsonse extends Command
             return;
         }
 
-        $datas = DB::table('book_telegram_webhook_data')->whereNull('receiver_message')->where('status', 'pending')->get();
+        // $datas = DB::table('book_telegram_webhook_data')->whereNull('receiver_message')->where('status', 'pending')->get();
+        $datas = DB::table('book_telegram_webhook_data')
+            ->where(function ($q) {
+                $q->whereNull('receiver_message')
+                    ->orWhere('receiver_message', '');
+            })
+            ->where('status', 'pending')
+            ->get();
+
         \Log::info("📥 Total pending rows found: " . $datas->count());
         foreach ($datas as $data) {
             try {
@@ -38,14 +46,14 @@ class SendTelegramRepsonse extends Command
                             'receiver_message' => $result['message'],
                             'updated_at'       => now(),
                         ]);
-                    \Log::info("✅ Stored receiver_message for #{$data->id}");
+                    // \Log::info("Stored receiver_message for #{$data->id}");
                     $this->info("data #{$data->id} processed and stored.");
                 } else {
                     $this->info("data #{$data->id} processed with no message.");
                 }
             } catch (\Throwable $e) {
 
-                \Log::error("❌ Error processing ID {$data->id}: " . $e->getMessage(), [
+                \Log::error(" Error processing ID {$data->id}: " . $e->getMessage(), [
                     'line' => $e->getLine(),
                     'file' => $e->getFile()
                 ]);
@@ -53,7 +61,7 @@ class SendTelegramRepsonse extends Command
                 $this->error("Error ID {$data->id}: {$e->getMessage()}");
             }
 
-            \Log::info("🏁 CRON COMPLETED: send-telegram-response");
+            \Log::info("CRON COMPLETED: send-telegram-response");
             // \Log::inf();
             // $this->info("data #{$data->id} processed with status: {$result}");
         }
