@@ -1809,7 +1809,8 @@ class MasterController extends Controller
                 ->where(function ($q) use ($partyId) {
                     $q->where('t.dr_party', $partyId)->orWhere('t.cr_party', $partyId);
                 })
-                ->orderBy('t.srn', 'asc');
+                // ->orderBy('t.srn', 'asc');
+                ->orderByDesc('t.srn');
 
             if (!empty($req->fromdate && $req->todate)) {
                 $fromdate = Carbon::parse($req->fromdate);
@@ -1938,7 +1939,9 @@ class MasterController extends Controller
 
             // dd($final);
             if (!empty($pendingMap['no_base'])) {
-                foreach ($pendingMap['no_base'] as $p) $final->push($p);
+                // foreach ($pendingMap['no_base'] as $p) $final->push($p);
+                $noBasePending = collect($pendingMap['no_base']);
+                $final = $noBasePending->merge($final); // merge on top instead of push
             }
             foreach ($confirmedRows as $record) {
                 if (!empty($pendingMap[$record->srn])) {
@@ -2894,7 +2897,8 @@ class MasterController extends Controller
                 ->where(function ($q) use ($partyId) {
                     $q->where('t.dr_party', $partyId)->orWhere('t.cr_party', $partyId);
                 })
-                ->orderBy('t.srn', 'asc');
+                // ->orderBy('t.srn', 'asc');
+                ->orderByDesc('t.srn');
 
             if (!empty($req->fromdate && $req->todate)) {
                 $fromdate = Carbon::parse($req->fromdate);
@@ -3022,8 +3026,11 @@ class MasterController extends Controller
 
             $final = collect();
             if (!empty($pendingMap['no_base'])) {
-                foreach ($pendingMap['no_base'] as $p) $final->push($p);
+                // foreach ($pendingMap['no_base'] as $p) $final->push($p);
+                $noBasePending = collect($pendingMap['no_base']);
+                $final = $noBasePending->merge($final);
             }
+
             foreach ($confirmedRows as $record) {
                 if (!empty($pendingMap[$record->srn])) {
                     foreach ($pendingMap[$record->srn] as $p) $final->push($p);
