@@ -5820,7 +5820,9 @@ class MasterController extends Controller
 
     public function getInfoByName($data, $chatId, $page = 1, $bot_id)
     {
-        // \Log::info("called getInfoByName");
+        \Log::info("called getInfoByName");
+        \Log::info($data);
+        \Log::info("called getInfoByName");
         try {
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
@@ -5838,7 +5840,7 @@ class MasterController extends Controller
                 return null;
             }
 
-            $limit  = 10;
+            $limit  = 5;
             $offset = ($page - 1) * $limit;
 
             $query = DB::table('party')
@@ -5871,7 +5873,8 @@ class MasterController extends Controller
                         'callback_data' => "page:" . ($page + 1) . ":$data:" . ($bot_id ?? '')
                     ];
                 }
-
+                // \Log::info("paginationButtons");
+                // \Log::info($paginationButtons);
                 if (!empty($paginationButtons)) {
                     $inlineKeyboard['inline_keyboard'][] = $paginationButtons;
                 } else {
@@ -5881,13 +5884,19 @@ class MasterController extends Controller
                 if ($communicationEnabled) {
                     $cleanMessage = stripslashes($message);
                     $cleanMessage = str_replace(['*', '`'], '', $cleanMessage);
-
+                    // if ($inlineKeyboard) {
+                    //     $data['reply_markup'] = json_encode($inlineKeyboard);
+                    // }
+                    \Log::info("inlineKeyboard");
+                    // \Log::info($inlineKeyboard);
+                    \Log::info($data);
                     return [
                         'message'  => $cleanMessage,
-                        'keyboard' => $inlineKeyboard,
+                        // 'keyboard' => $inlineKeyboard,
                     ];
                 }
-
+                \Log::info("inlineKeyboard");
+                \Log::info($inlineKeyboard);
 
                 $this->sendMessageToTelegram($chatId, $message, $inlineKeyboard, $bot_id);
                 return null;
@@ -6999,6 +7008,14 @@ class MasterController extends Controller
     public function sendMessageToTelegram($chatId, $message, $inlineKeyboard = null, $bot_id = 'bot_1', $fileUrl = null)
     {
         $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
+        \Log::info("Sending message to Telegram", [
+            'chatId' => $chatId,
+            'bot_id' => $bot_id,
+            'message' => $message,
+            'inlineKeyboard' => $inlineKeyboard,
+            'fileUrl' => $fileUrl,
+        ]);
+
 
         // \Log::info("sendMessageToTelegram called");
         if (empty($chatId)) {
@@ -7083,8 +7100,8 @@ class MasterController extends Controller
                     if ($inlineKeyboard) {
                         $data['reply_markup'] = json_encode($inlineKeyboard);
                     }
-                    // \Log::info($data);
-
+                    \Log::info($data);
+                    \Log::info("----data-----");
                     // if ($communicationEnabled) {
                     //     \Log::info("called here when call");
                     //     $responseData = [
@@ -7107,6 +7124,7 @@ class MasterController extends Controller
                 ]);
                 return;
             }
+            \Log::info("----data-22----");
 
             $responseData = $response->json();
             $responseMessage = stripslashes($responseData['result']['text'] ?? $responseData['result']['caption'] ?? '');
@@ -7125,6 +7143,16 @@ class MasterController extends Controller
                 ?? ($fullName && $username ? "{$fullName}, @{$username}"
                     : ($fullName ?: ($username ? "@{$username}" : "Private")));
 
+            \Log::info(" Preparing to insert webhook data", [
+                'chat_id' => $chatId,
+                'full_name' => $fullName,
+                'group_name' => $groupName,
+                'receiver_message' => $responseMessage,
+                'bot_id' => $bot_id,
+                'raw_response' => $responseData,
+                'data' => json_encode($qwa),
+            ]);
+
             if ($message !== 'New Attachment') {
                 DB::table('webhook_data')->insert([
                     'chat_id' => $chatId,
@@ -7132,7 +7160,7 @@ class MasterController extends Controller
                     'group_name' => $groupName,
                     'receiver_message' => $responseMessage,
                     'source_type' => 0,
-                    'data' => json_encode($responseData),
+                    'data' => json_encode($qwa),
                     'instance_id' => $bot_id,
                     'source_account' => $bot_id,
                     'unique_message_id' => null,
