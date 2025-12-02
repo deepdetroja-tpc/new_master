@@ -7160,7 +7160,7 @@ class MasterController extends Controller
                     'group_name' => $groupName,
                     'receiver_message' => $responseMessage,
                     'source_type' => 0,
-                    'data' => json_encode($qwa),
+                    'data' => json_encode($responseData),
                     'instance_id' => $bot_id,
                     'source_account' => $bot_id,
                     'unique_message_id' => null,
