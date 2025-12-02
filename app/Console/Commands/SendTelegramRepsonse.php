@@ -14,7 +14,7 @@ class SendTelegramRepsonse extends Command
 
     public function handle()
     {
-        \Log::info("📌 CRON STARTED: send-telegram-response");
+        // \Log::info("📌 CRON STARTED: send-telegram-response");
         if (!config('services.messaging.telegram.communication_enable')) {
             $this->info('communication mode disabled');
             return;
@@ -29,7 +29,7 @@ class SendTelegramRepsonse extends Command
             ->where('status', 'pending')
             ->get();
 
-        \Log::info("📥 Total pending rows found: " . $datas->count());
+        // \Log::info("📥 Total pending rows found: " . $datas->count());
         foreach ($datas as $data) {
             try {
                 $payload = json_decode($data->data, true) ?? [];
@@ -38,7 +38,7 @@ class SendTelegramRepsonse extends Command
                 $result = app(MasterController::class)
                     ->handleWebhookCommunicationMode($request, $bot_id, $data->id);
                 // ->handleWebhookCommunicationMode($request, $data->bot_id, $data->id);
-                \Log::info("📨 Response from controller", ['result' => $result]);
+                // \Log::info("📨 Response from controller", ['result' => $result]);
                 if (is_array($result) && isset($result['message'])) {
                     DB::table('book_telegram_webhook_data')
                         ->where('id', $data->id)
