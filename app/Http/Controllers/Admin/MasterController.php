@@ -5376,13 +5376,20 @@ class MasterController extends Controller
                 $decoded = json_decode($data['telegram_webhook_response'], true);
             }
 
-            $message = $decoded['message']['text'] ?? null;
-            $chatId = $decoded['message']['chat']['id'] ?? null;
-            $fromId = $decoded['message']['from']['id'] ?? null;
+            if ($communicationEnabled) {
+                $message = $decoded['message']['text'] ?? null;
+                $chatId = $decoded['message']['chat']['id'] ?? null;
+                $fromId = $decoded['message']['from']['id'] ?? null;
+            } else {
+                $message = $data['message']['text'] ?? null;
+                $chatId = $data['message']['chat']['id'] ?? null;
+                $fromId = $data['message']['from']['id'] ?? null;
+            }
             \Log::info('Telegram Message Received in main fn', [
                 'message' => $message,
                 'chat_id' => $chatId,
                 'from_id' => $fromId,
+                'data' => $data
             ]);
 
             if (!$message) {
