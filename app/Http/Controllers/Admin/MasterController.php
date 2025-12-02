@@ -5840,7 +5840,7 @@ class MasterController extends Controller
                 return null;
             }
 
-            $limit  = 5;
+            $limit  = 10;
             $offset = ($page - 1) * $limit;
 
             $query = DB::table('party')
