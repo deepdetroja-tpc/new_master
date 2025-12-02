@@ -38,13 +38,31 @@ class SendTelegramRepsonse extends Command
                 $result = app(MasterController::class)
                     ->handleWebhookCommunicationMode($request, $bot_id, $data->id);
                 \Log::info("📨 Response from controller", ['result' => $result]);
+
                 if (is_array($result) && isset($result['message'])) {
+                    $updateFields = [];
+                    // if (!empty($inlineKeyboard)) {
+                    //     $payload['reply_markup'] = $inlineKeyboard;
+                    // }
+                    if (!empty($result['keyboard'])) {
+                        $payload['reply_markup'] = $result['keyboard'];
+                        $updateFields['data'] = json_encode($payload);
+                    }
+
+                    if (!empty($result['message'])) {
+                        $updateFields['receiver_message'] = $result['message'];
+                    }
+                    if (!empty($inlineKeyboard)) {
+                    }
+                    $updateFields['updated_at'] = now();
+
                     DB::table('book_telegram_webhook_data')
-                        ->where('id', $data->id)
-                        ->update([
-                            'receiver_message' => $result['message'],
-                            'updated_at'       => now(),
-                        ]);
+                        ->where('id', $data->id)->update($updateFields);
+                    // ->update([
+                    //     'receiver_message' => $result['message'],
+                    //     'data'             => json_encode($payload),
+                    //     'updated_at'       => now(),
+                    // ]);
                     // \Log::info("Stored receiver_message for #{$data->id}");
                     $this->info("data #{$data->id} processed and stored.");
                 } else {

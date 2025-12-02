@@ -5892,7 +5892,7 @@ class MasterController extends Controller
                     \Log::info($data);
                     return [
                         'message'  => $cleanMessage,
-                        // 'keyboard' => $inlineKeyboard,
+                        'keyboard' => $inlineKeyboard,
                     ];
                 }
                 \Log::info("inlineKeyboard");
