@@ -7150,7 +7150,7 @@ class MasterController extends Controller
                 'receiver_message' => $responseMessage,
                 'bot_id' => $bot_id,
                 'raw_response' => $responseData,
-                'data' => json_encode($qwa),
+                // 'data' => json_encode($qwa),
             ]);
 
             if ($message !== 'New Attachment') {
