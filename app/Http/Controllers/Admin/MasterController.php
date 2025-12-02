@@ -5746,9 +5746,12 @@ class MasterController extends Controller
                         'keyboard' => null,
                     ];
                 }
+                \Log::info("processWebhookData called");
+                \Log::info($missingPartsMessage);
                 $this->sendMessageToTelegram($chatId, $missingPartsMessage, null, $bot_id);
                 return;
             }
+            \Log::info("return handleTransaction");
             return $this->handleTransaction($data, true, $bot_id);
         } catch (\Exception $e) {
             \Log::error("Error processing webhook data: " . $e->getMessage());
@@ -5820,9 +5823,9 @@ class MasterController extends Controller
 
     public function getInfoByName($data, $chatId, $page = 1, $bot_id)
     {
-        \Log::info("called getInfoByName");
-        \Log::info($data);
-        \Log::info("called getInfoByName");
+        // \Log::info("called getInfoByName");
+        // \Log::info($data);
+        // \Log::info("called getInfoByName");
         try {
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
