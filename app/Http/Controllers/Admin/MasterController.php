@@ -5242,12 +5242,21 @@ class MasterController extends Controller
 
             // Send the response message based on the source
             if ($source === 'telegram') {
+                // if ($communicationEnabled) {
+                //     return [
+                //         'message'  => $responseMessage,
+                //         'keyboard' => null,
+                //     ];
+                // }
                 if ($communicationEnabled) {
+                    $cleanMessage = str_replace(['*', '_', '`'], '', $responseMessage);
+
                     return [
-                        'message'  => $responseMessage,
+                        'message'  => $cleanMessage,
                         'keyboard' => null,
                     ];
                 }
+
                 $this->sendMessageToTelegram($chatId, $responseMessage, null, $bot_id);
             } elseif ($source === 'whatsapp') {
                 $this->whatsappService->sendMessage($g_id, $responseMessage, false, $from, null, $instanceId);
@@ -5508,12 +5517,21 @@ class MasterController extends Controller
                 $responseMessage .= $srn ? "Srn: *$srn*\n" : "Type: *$type*\n";
                 $responseMessage .= "Debit Party: *$dr_party*\nCredit Party: *$cr_party*\nAmount: *$tras_amount*\nNote: *$note*";
 
+                // if ($communicationEnabled) {
+                //     return [
+                //         'message'  => $responseMessage,
+                //         'keyboard' => null,
+                //     ];
+                // }
                 if ($communicationEnabled) {
+                    $cleanMessage = str_replace(['*', '_', '`'], '', $responseMessage);
+
                     return [
-                        'message'  => $responseMessage,
+                        'message'  => $cleanMessage,
                         'keyboard' => null,
                     ];
                 }
+
                 $this->sendMessageToTelegram($chatId, $responseMessage, null, $bot_id);
                 // $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, $bot_id);
                 // $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, $bot_id);
@@ -5857,11 +5875,14 @@ class MasterController extends Controller
                 }
 
                 if ($communicationEnabled) {
+                    $cleanMessage = str_replace(['*', '_', '`'], '', $message);
+
                     return [
-                        'message'  => $message,
+                        'message'  => $cleanMessage,
                         'keyboard' => $inlineKeyboard,
                     ];
                 }
+
 
                 $this->sendMessageToTelegram($chatId, $message, $inlineKeyboard, $bot_id);
                 return null;
@@ -6852,19 +6873,30 @@ class MasterController extends Controller
             }
             if ($hasBalance) {
 
+                // if ($communicationEnabled) {
+                //     return [
+                //         'message'  => $balanceMessage,
+                //         'keyboard' => null,
+                //     ];
+                // }
                 if ($communicationEnabled) {
+                    $cleanMessage = str_replace(['*', '_', '`'], '', $balanceMessage);
+
                     return [
-                        'message'  => $balanceMessage,
+                        'message'  => $cleanMessage,
                         'keyboard' => null,
                     ];
                 }
+
                 $this->sendMessageToTelegram($chatId, $balanceMessage, null, $bot_id);
             } else {
                 $balanceMessage = "*Account $party->ac_number All Currency Balance 0*\n";
 
                 if ($communicationEnabled) {
+                    $cleanMessage = str_replace(['*', '_', '`'], '', $balanceMessage);
+
                     return [
-                        'message'  => $balanceMessage,
+                        'message'  => $cleanMessage,
                         'keyboard' => null,
                     ];
                 }
@@ -8797,12 +8829,21 @@ class MasterController extends Controller
                 $inlineKeyboard['inline_keyboard'][] = $paginationButtons;
             }
 
+            // if ($communicationEnabled) {
+            //     return [
+            //         'message'  => $finalMessage,
+            //         'keyboard' => $inlineKeyboard,
+            //     ];
+            // }
             if ($communicationEnabled) {
+                $cleanMessage = str_replace(['*', '_', '`'], '', $finalMessage);
+
                 return [
-                    'message'  => $finalMessage,
+                    'message'  => $cleanMessage,
                     'keyboard' => $inlineKeyboard,
                 ];
             }
+
             // Step 6: Send final message
             $this->sendMessageToTelegram($chatId, $finalMessage, $inlineKeyboard, $bot_id);
 
