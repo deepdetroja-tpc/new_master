@@ -5157,7 +5157,7 @@ class MasterController extends Controller
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
             if (!empty($error)) {
                 if ($source === 'telegram') {
-                    \Log::info('Error caught - sending to Telegram');
+                    // \Log::info('Error caught - sending to Telegram');
 
                     if ($communicationEnabled) {
                         return [
@@ -5168,7 +5168,7 @@ class MasterController extends Controller
                     $this->sendMessageToTelegram($chatId, $error, null, $bot_id);
                     return response()->json(['status' => 'error sent'], 200);
                 } elseif ($source === 'whatsapp') {
-                    \Log::info('Error caught - sending to WhatsApp');
+                    // \Log::info('Error caught - sending to WhatsApp');
                     $this->whatsappService->sendMessage($from, $error, false, $from, null, $instanceId);
                     return response()->json(['status' => 'error sent'], 200);
                 }
@@ -5385,12 +5385,12 @@ class MasterController extends Controller
                 $chatId = $data['message']['chat']['id'] ?? null;
                 $fromId = $data['message']['from']['id'] ?? null;
             }
-            \Log::info('Telegram Message Received in main fn', [
-                'message' => $message,
-                'chat_id' => $chatId,
-                'from_id' => $fromId,
-                'data' => $data
-            ]);
+            // \Log::info('Telegram Message Received in main fn', [
+            //     'message' => $message,
+            //     'chat_id' => $chatId,
+            //     'from_id' => $fromId,
+            //     'data' => $data
+            // ]);
 
             if (!$message) {
                 \Log::info('No message received');
@@ -5410,9 +5410,8 @@ class MasterController extends Controller
                 return;
             }
 
-
             if ($isWebhook) {
-                \Log::info("user_id");
+                // \Log::info("user_id");
                 $type = $parts[0];
                 $dr_party = (float) $parts[1];
                 $cr_party = (float) $parts[2];
