@@ -6,7 +6,7 @@ use App\Http\Controllers\Admin\MasterController;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
-class SendTelegramRepsonse extends Command
+class SendTelegramRespsonse extends Command
 {
     protected $signature = 'cron:send-telegram-repsonse';
 
