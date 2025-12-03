@@ -5827,7 +5827,7 @@ class MasterController extends Controller
     //     }
     // }
 
-    public function getInfoByName($data, $chatId, $page = 1, $bot_id)
+    public function getInfoByName($data, $chatId, $page = 3, $bot_id)
     {
         // \Log::info("called getInfoByName");
         // \Log::info($data);
@@ -5876,20 +5876,37 @@ class MasterController extends Controller
                     ];
                 }
 
-                // if (($offset + $limit) < $totalCount) {
-                if (($page + $limit) < $totalCount) {
+                if (($offset + $limit) < $totalCount) {
+                    // if (($page + $limit) < $totalCount) {
                     $paginationButtons[] = [
                         'text'          => 'Next ➡️',
                         'callback_data' => "page:" . ($page + 1) . ":$data:" . ($bot_id ?? '')
                     ];
                 }
-                // \Log::info("paginationButtons");
-                // \Log::info($paginationButtons);
+
                 if (!empty($paginationButtons)) {
                     $inlineKeyboard['inline_keyboard'][] = $paginationButtons;
                 } else {
                     $inlineKeyboard = null;
                 }
+
+                $totalPages = ceil($totalCount / $limit);
+                // \Log::info($totalCount);
+                // \Log::info("totalCount");
+                // \Log::info("totallimitCount");
+                // \Log::info($limit);
+                if ($page < $totalPages) {
+                    // If current page has more records, next page is page+1
+                    $pagination = $page + 1;
+                } elseif ($page == $totalPages && $page > 1) {
+                    // Last page, go back to previous page if user clicks
+                    $pagination = $page - 1;
+                } else {
+                    // Only one page
+                    $pagination = null;
+                }
+                // \Log::info("pagination");
+                // \Log::info($pagination);
 
                 if ($communicationEnabled) {
                     $cleanMessage = stripslashes($message);
@@ -5897,16 +5914,16 @@ class MasterController extends Controller
                     // if ($inlineKeyboard) {
                     //     $data['reply_markup'] = json_encode($inlineKeyboard);
                     // }
-                    \Log::info("inlineKeyboard");
-                    // \Log::info($inlineKeyboard);
-                    \Log::info($data);
+
+                    // \Log::info($data);
                     return [
                         'message'  => $cleanMessage,
                         'keyboard' => $inlineKeyboard,
+                        'pagination' => $pagination,
                     ];
                 }
-                \Log::info("inlineKeyboard");
-                \Log::info($inlineKeyboard);
+                // \Log::info("inlineKeyboard");
+                // \Log::info($inlineKeyboard);
 
                 $this->sendMessageToTelegram($chatId, $message, $inlineKeyboard, $bot_id);
                 return null;
@@ -8872,6 +8889,18 @@ class MasterController extends Controller
                 $inlineKeyboard['inline_keyboard'][] = $paginationButtons;
             }
 
+            $totalPages = ceil($totalBalanced / $limit);
+            if ($page < $totalPages) {
+                // If current page has more records, next page is page+1
+                $pagination = $page + 1;
+            } elseif ($page == $totalPages && $page > 1) {
+                // Last page, go back to previous page if user clicks
+                $pagination = $page - 1;
+            } else {
+                // Only one page
+                $pagination = null;
+            }
+
             // if ($communicationEnabled) {
             //     return [
             //         'message'  => $finalMessage,
@@ -8884,6 +8913,7 @@ class MasterController extends Controller
                 return [
                     'message'  => $cleanMessage,
                     'keyboard' => $inlineKeyboard,
+                    'pagination' => $pagination,
                 ];
             }
 
