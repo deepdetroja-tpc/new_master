@@ -5876,7 +5876,8 @@ class MasterController extends Controller
                     ];
                 }
 
-                if (($offset + $limit) < $totalCount) {
+                // if (($offset + $limit) < $totalCount) {
+                if (($page + $limit) < $totalCount) {
                     $paginationButtons[] = [
                         'text'          => 'Next ➡️',
                         'callback_data' => "page:" . ($page + 1) . ":$data:" . ($bot_id ?? '')
