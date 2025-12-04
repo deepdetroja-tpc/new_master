@@ -5827,11 +5827,127 @@ class MasterController extends Controller
     //     }
     // }
 
-    public function getInfoByName($data, $chatId, $page = 3, $bot_id)
+    // public function getInfoByName($data, $chatId, $page = 3, $bot_id)
+    // {
+    //     // \Log::info("called getInfoByName");
+    //     // \Log::info($data);
+    //     // \Log::info("called getInfoByName");
+    //     try {
+    //         $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
+
+    //         if (empty($data)) {
+    //             $msg = "Invalid format. Use: find,123456 (comma required and party name must follow)";
+
+    //             if ($communicationEnabled) {
+    //                 return [
+    //                     'message'  => $msg,
+    //                     'keyboard' => null,
+    //                 ];
+    //             }
+
+    //             $this->sendMessageToTelegram($chatId, $msg, null, $bot_id);
+    //             return null;
+    //         }
+
+    //         $limit  = 10;
+    //         $offset = ($page - 1) * $limit;
+
+    //         $query = DB::table('party')
+    //             ->where('party_name', 'LIKE', '%' . $data . '%');
+
+    //         $parties    = $query->offset($offset)->limit($limit)->get();
+    //         $totalCount = $query->count();
+
+    //         if ($parties->isNotEmpty()) {
+    //             $message = "Found Parties (Page $page):\n\n";
+
+    //             foreach ($parties as $item) {
+    //                 $message .= "*Party Name:* " . $this->escapeMarkdown($item->party_name) . "\n";
+    //                 $message .= "*Account Number:* " . $this->escapeMarkdown($item->ac_number) . "\n\n";
+    //             }
+
+    //             $inlineKeyboard    = ['inline_keyboard' => []];
+    //             $paginationButtons = [];
+
+    //             if ($page > 1) {
+    //                 $paginationButtons[] = [
+    //                     'text'          => '⬅️ Previous',
+    //                     'callback_data' => "page:" . ($page - 1) . ":$data:" . ($bot_id ?? '')
+    //                 ];
+    //             }
+
+    //             if (($offset + $limit) < $totalCount) {
+    //                 // if (($page + $limit) < $totalCount) {
+    //                 $paginationButtons[] = [
+    //                     'text'          => 'Next ➡️',
+    //                     'callback_data' => "page:" . ($page + 1) . ":$data:" . ($bot_id ?? '')
+    //                 ];
+    //             }
+
+    //             if (!empty($paginationButtons)) {
+    //                 $inlineKeyboard['inline_keyboard'][] = $paginationButtons;
+    //             } else {
+    //                 $inlineKeyboard = null;
+    //             }
+
+    //             $totalPages = ceil($totalCount / $limit);
+    //             // \Log::info($totalCount);
+    //             // \Log::info("totalCount");
+    //             // \Log::info("totallimitCount");
+    //             // \Log::info($limit);
+    //             if ($page < $totalPages) {
+    //                 // If current page has more records, next page is page+1
+    //                 $pagination = $page + 1;
+    //             } elseif ($page == $totalPages && $page > 1) {
+    //                 // Last page, go back to previous page if user clicks
+    //                 $pagination = $page - 1;
+    //             } else {
+    //                 // Only one page
+    //                 $pagination = null;
+    //             }
+    //             // \Log::info("pagination");
+    //             // \Log::info($pagination);
+
+    //             if ($communicationEnabled) {
+    //                 $cleanMessage = stripslashes($message);
+    //                 $cleanMessage = str_replace(['*', '`'], '', $cleanMessage);
+    //                 // if ($inlineKeyboard) {
+    //                 //     $data['reply_markup'] = json_encode($inlineKeyboard);
+    //                 // }
+
+    //                 // \Log::info($data);
+    //                 return [
+    //                     'message'  => $cleanMessage,
+    //                     'keyboard' => $inlineKeyboard,
+    //                     'pagination' => $pagination,
+    //                 ];
+    //             }
+    //             // \Log::info("inlineKeyboard");
+    //             // \Log::info($inlineKeyboard);
+
+    //             $this->sendMessageToTelegram($chatId, $message, $inlineKeyboard, $bot_id);
+    //             return null;
+    //         } else {
+    //             $msg = "No matching party found for name: " . $data;
+
+    //             if ($communicationEnabled) {
+    //                 return [
+    //                     'message'  => $msg,
+    //                     'keyboard' => null,
+    //                 ];
+    //             }
+
+    //             $this->sendMessageToTelegram($chatId, $msg, null, $bot_id);
+    //             return null;
+    //         }
+    //     } catch (\Exception $e) {
+    //         \Log::error('Error fetching paginated results:', ['message' => $e->getMessage()]);
+    //         return null;
+    //     }
+    // }
+
+    public function getInfoByName($data, $chatId, $page = 1, $bot_id)
     {
-        // \Log::info("called getInfoByName");
-        // \Log::info($data);
-        // \Log::info("called getInfoByName");
         try {
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
@@ -5852,11 +5968,18 @@ class MasterController extends Controller
             $limit  = 10;
             $offset = ($page - 1) * $limit;
 
-            $query = DB::table('party')
+            // Base query (no pagination yet)
+            $baseQuery = DB::table('party')
                 ->where('party_name', 'LIKE', '%' . $data . '%');
 
-            $parties    = $query->offset($offset)->limit($limit)->get();
-            $totalCount = $query->count();
+            // 1) Get TOTAL count (without offset/limit)
+            $totalCount = (clone $baseQuery)->count();
+
+            // 2) Get CURRENT page data
+            $parties = $baseQuery
+                ->offset($offset)
+                ->limit($limit)
+                ->get();
 
             if ($parties->isNotEmpty()) {
                 $message = "Found Parties (Page $page):\n\n";
@@ -5866,9 +5989,11 @@ class MasterController extends Controller
                     $message .= "*Account Number:* " . $this->escapeMarkdown($item->ac_number) . "\n\n";
                 }
 
+                // Inline keyboard for pagination
                 $inlineKeyboard    = ['inline_keyboard' => []];
                 $paginationButtons = [];
 
+                // Previous button
                 if ($page > 1) {
                     $paginationButtons[] = [
                         'text'          => '⬅️ Previous',
@@ -5876,8 +6001,8 @@ class MasterController extends Controller
                     ];
                 }
 
+                // Next button (if still more records ahead)
                 if (($offset + $limit) < $totalCount) {
-                    // if (($page + $limit) < $totalCount) {
                     $paginationButtons[] = [
                         'text'          => 'Next ➡️',
                         'callback_data' => "page:" . ($page + 1) . ":$data:" . ($bot_id ?? '')
@@ -5890,40 +6015,26 @@ class MasterController extends Controller
                     $inlineKeyboard = null;
                 }
 
-                $totalPages = ceil($totalCount / $limit);
-                // \Log::info($totalCount);
-                // \Log::info("totalCount");
-                // \Log::info("totallimitCount");
-                // \Log::info($limit);
+                $totalPages = (int) ceil($totalCount / $limit);
+
                 if ($page < $totalPages) {
-                    // If current page has more records, next page is page+1
                     $pagination = $page + 1;
                 } elseif ($page == $totalPages && $page > 1) {
-                    // Last page, go back to previous page if user clicks
                     $pagination = $page - 1;
                 } else {
-                    // Only one page
                     $pagination = null;
                 }
-                // \Log::info("pagination");
-                // \Log::info($pagination);
 
                 if ($communicationEnabled) {
                     $cleanMessage = stripslashes($message);
                     $cleanMessage = str_replace(['*', '`'], '', $cleanMessage);
-                    // if ($inlineKeyboard) {
-                    //     $data['reply_markup'] = json_encode($inlineKeyboard);
-                    // }
 
-                    // \Log::info($data);
                     return [
-                        'message'  => $cleanMessage,
-                        'keyboard' => $inlineKeyboard,
+                        'message'    => $cleanMessage,
+                        'keyboard'   => $inlineKeyboard,
                         'pagination' => $pagination,
                     ];
                 }
-                // \Log::info("inlineKeyboard");
-                // \Log::info($inlineKeyboard);
 
                 $this->sendMessageToTelegram($chatId, $message, $inlineKeyboard, $bot_id);
                 return null;
@@ -5945,6 +6056,7 @@ class MasterController extends Controller
             return null;
         }
     }
+
 
     // public function linkPartyChatId($accountNumber, $partyChatId, $chatId, $bot_id)
     // {
