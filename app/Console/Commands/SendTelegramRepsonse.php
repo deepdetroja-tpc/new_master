@@ -28,11 +28,12 @@ class SendTelegramRepsonse extends Command
             })
             ->where('status', 'pending')
             ->get();
+                        \Log::info('datas in cron');
+            \Log::info($datas);
 
         // \Log::info("📥 Total pending rows found: " . $datas->count());
         foreach ($datas as $data) {
-            \Log::info('data in cron');
-            \Log::info($data);
+
             try {
                 $payload = json_decode($data->data, true) ?? [];
                 $request = new \Illuminate\Http\Request($payload);
