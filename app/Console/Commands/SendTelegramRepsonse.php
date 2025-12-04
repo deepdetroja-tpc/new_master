@@ -45,7 +45,8 @@ class SendTelegramRepsonse extends Command
                     //     $payload['reply_markup'] = $inlineKeyboard;
                     // }
                     if (!empty($result['pagination'])) {
-                        $updateFields['pagination'] = $result['pagination'];
+                        // $updateFields['pagination'] = $result['pagination'];
+                        $updateFields['pagination'] = json_encode($result['pagination']);
                     }
 
                     if (!empty($result['keyboard'])) {

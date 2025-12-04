@@ -5968,14 +5968,11 @@ class MasterController extends Controller
             $limit  = 10;
             $offset = ($page - 1) * $limit;
 
-            // Base query (no pagination yet)
             $baseQuery = DB::table('party')
                 ->where('party_name', 'LIKE', '%' . $data . '%');
 
-            // 1) Get TOTAL count (without offset/limit)
             $totalCount = (clone $baseQuery)->count();
 
-            // 2) Get CURRENT page data
             $parties = $baseQuery
                 ->offset($offset)
                 ->limit($limit)
@@ -5993,7 +5990,6 @@ class MasterController extends Controller
                 $inlineKeyboard    = ['inline_keyboard' => []];
                 $paginationButtons = [];
 
-                // Previous button
                 if ($page > 1) {
                     $paginationButtons[] = [
                         'text'          => '⬅️ Previous',
@@ -6001,7 +5997,6 @@ class MasterController extends Controller
                     ];
                 }
 
-                // Next button (if still more records ahead)
                 if (($offset + $limit) < $totalCount) {
                     $paginationButtons[] = [
                         'text'          => 'Next ➡️',
@@ -6025,6 +6020,9 @@ class MasterController extends Controller
                     $pagination = null;
                 }
 
+                $prevPage = $page > 1 ? $page - 1 : null;
+                $nextPage = $page < $totalPages ? $page + 1 : null;
+
                 if ($communicationEnabled) {
                     $cleanMessage = stripslashes($message);
                     $cleanMessage = str_replace(['*', '`'], '', $cleanMessage);
@@ -6032,7 +6030,14 @@ class MasterController extends Controller
                     return [
                         'message'    => $cleanMessage,
                         'keyboard'   => $inlineKeyboard,
-                        'pagination' => $pagination,
+                        // 'pagination' => $pagination,
+                        'pagination' => [
+                            'term'   => $data,
+                            'page'   => $page,
+                            'prev'   => $prevPage,
+                            'next'   => $nextPage,
+                            'bot_id' => $bot_id,
+                        ],
                     ];
                 }
 
