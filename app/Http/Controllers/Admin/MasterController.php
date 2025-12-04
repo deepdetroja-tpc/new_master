@@ -4780,6 +4780,11 @@ class MasterController extends Controller
                     $newPage = (int) $parts[1];
                     $param = $parts[2] ?? '';
                     $botId = $parts[3] ?? null;
+                    $cbBotId = $parts[3] ?? $bot_id;
+
+                    if ($communicationEnabled) {
+                        return $this->getInfoByName($param, $callbackChatId, $newPage, $cbBotId);
+                    }
 
                     $this->dispatchAsync(
                         fn() => $this->getInfoByName($param, $callbackChatId, $newPage, $botId),
