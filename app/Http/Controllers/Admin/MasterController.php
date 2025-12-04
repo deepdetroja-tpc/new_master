@@ -5954,6 +5954,8 @@ class MasterController extends Controller
     public function getInfoByName($data, $chatId, $page = 1, $bot_id)
     {
         try {
+            \Log::info('page');
+            \Log::info($page);
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
             if (empty($data)) {
