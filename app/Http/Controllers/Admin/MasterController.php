@@ -4441,7 +4441,7 @@ class MasterController extends Controller
             $messageData = $data['message'] ?? $data['business_message'] ?? $data['callback_query'] ?? null;
 
             if (!$messageData) {
-                \Log::warning('No message or business_message found in webhook');
+                // \Log::warning('No message or business_message found in webhook');
                 return;
             }
 
@@ -4735,7 +4735,7 @@ class MasterController extends Controller
             ?? null;
 
         if (!$messageData) {
-            \Log::warning('No message or business_message found in webhook');
+            // \Log::warning('No message or business_message found in webhook');
             return;
         }
 
