@@ -85,7 +85,7 @@ class SendTelegramRepsonse extends Command
                 $this->error("Error ID {$data->id}: {$e->getMessage()}");
             }
 
-            \Log::info("CRON COMPLETED: send-telegram-response");
+            // \Log::info("CRON COMPLETED: send-telegram-response");
             // \Log::inf();
             // $this->info("data #{$data->id} processed with status: {$result}");
         }
