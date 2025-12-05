@@ -5332,6 +5332,8 @@ class MasterController extends Controller
             if ($commandName === 'gbal') {
                 if (str_starts_with($callbackData, "page:")) {
                     $parts   = explode(':', $callbackData);
+                    \Log::info('parts');
+                    \Log::info($parts);
                     $newPage = (int) ($parts[1] ?? 1);
                     $groupId = $parts[2] ?? '';
                     $cbBotId = $parts[3] ?? $bot_id;
