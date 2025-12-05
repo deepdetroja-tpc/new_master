@@ -216,8 +216,8 @@
                     <a class="nav-link" href="{{ route('exchange.report') }}"><i class="far fa-file-text"></i><span
                             class="sidemenu-label">Exchange Report</span></a>
                 </li>
-                 @if (config('services.messaging.telegram.enabled') || config('services.messaging.whatsapp.enabled'))
-                    @if (($user && $user->user_name == 'jp') || $user->user_name == 'test' || || $user->user_name == 'book')
+                @if (config('services.messaging.telegram.enabled') || config('services.messaging.whatsapp.enabled'))
+                    @if ($user && in_array($user->user_name, ['jp', 'test', 'book']))
                         <li class="nav-item {{ @$data['title'] == 'webhook' ? 'active' : '' }}">
                             <a class="nav-link" href="{{ route('webhook.data') }}">
                                 <i class="fas fa-exchange"></i>
