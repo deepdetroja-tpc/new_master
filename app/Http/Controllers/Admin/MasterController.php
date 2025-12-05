@@ -5338,15 +5338,12 @@ class MasterController extends Controller
                     $groupId     = $bits[1] ?? null;
                     $cbBotId = $parts[3] ?? $bot_id;
 
-                    \Log::info('commandPart');
-                    \Log::info($commandPart);
-
                     if ($communicationEnabled) {
-                        return $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $cbBotId);
+                        return $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $cbBotId,$commandPart);
                     }
 
                     $this->dispatchAsync(
-                        fn() => $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $cbBotId, $commandPart),
+                        fn() => $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $cbBotId),
                         'getInfoByGroupSRN'
                     );
 
@@ -9499,8 +9496,7 @@ class MasterController extends Controller
         try {
             \Log::info('data');
             \Log::info($data);
-            \Log::info('cmd');
-            \Log::info($cmd);
+            
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
             if (empty($data)) {
