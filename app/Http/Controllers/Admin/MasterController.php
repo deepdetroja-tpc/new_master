@@ -5219,7 +5219,7 @@ class MasterController extends Controller
             $decoded = $data;
         }
          \Log::info('decoded');
-            \Log::info($decoded);
+        \Log::info($decoded);
 
         $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
@@ -5241,7 +5241,7 @@ class MasterController extends Controller
             }
 
             // ---- group pagination: group_page:2:SRN123:BOTID ----
-            if (str_starts_with($callbackData, "group_page:")) {
+            if (str_starts_with($callbackData, "page:")) {
                 $parts   = explode(':', $callbackData);
                 $newPage = (int) ($parts[1] ?? 1);
                 $groupId = $parts[2] ?? '';
