@@ -5473,8 +5473,6 @@ class MasterController extends Controller
             // ================== EXISTING LOGIC: gbal ==================
             if (str_starts_with(strtolower($message), 'gbal')) {
                 $parts = array_map('trim', explode(',', $message));
-                \Log::info('message');
-                \Log::info($message);
 
                 if ($communicationEnabled) {
                     if (count($parts) != 2 || empty($parts[1])) {
@@ -5484,7 +5482,7 @@ class MasterController extends Controller
                         }
                     } else {
                         $name = $parts[1];
-                        $result =  $this->getInfoByGroupSRN($name, $chatId, 1, $bot_id);
+                        $result =  $this->getInfoByGroupSRN($name, $chatId, 1, $bot_id,$message);
                         return $result;
                     }
                 } else {
@@ -9397,7 +9395,7 @@ class MasterController extends Controller
     }
 
     //for telegram command
-    public function getInfoByGroupSRN($data, $chatId, $page = 1, $bot_id = null)
+    public function getInfoByGroupSRN($data, $chatId, $page = 1, $bot_id = null , $cmd= null)
     {
         try {
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
@@ -9581,7 +9579,7 @@ class MasterController extends Controller
                     'keyboard'   => $inlineKeyboard,
                     // 'pagination' => $pagination,
                     'pagination' => [
-                        'term'   => $data,
+                        'term'   => $cmd,
                         'page'   => $page,
                         'prev'   => $prevPage,
                         'next'   => $nextPage,
