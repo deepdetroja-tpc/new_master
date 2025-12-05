@@ -5131,8 +5131,6 @@ class MasterController extends Controller
         } else {
             $decoded = $data;
         }
-        \Log::info('decoded');
-        \Log::info($decoded['message']['text']);
 
         $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
