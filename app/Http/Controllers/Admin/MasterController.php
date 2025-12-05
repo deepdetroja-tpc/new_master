@@ -5343,7 +5343,7 @@ class MasterController extends Controller
                     }
 
                     $this->dispatchAsync(
-                        fn() => $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $cbBotId),
+                        fn() => $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $cbBotId,$commandPart),
                         'getInfoByGroupSRN'
                     );
 
