@@ -5250,34 +5250,18 @@ class MasterController extends Controller
                 $parts = array_map('trim', explode(',', $message));
 
                 if ($communicationEnabled) {
+                    $command = $parts ?? null;
                     if (count($parts) != 2 || strlen($parts[1]) < 2) {
                         if ($fromId == $chatId) {
-                            $result = $this->getInfoByName(null, $chatId, 1, $bot_id);
+                            $result = $this->getInfoByName(null, $chatId, 1, $bot_id, $command);
                             return $result;
                         }
                         return null;
                     } else {
                         $name   = $parts[1];
-                        $result = $this->getInfoByName($name, $chatId, 1, $bot_id);
+                        $result = $this->getInfoByName($name, $chatId, 1, $bot_id, $command);
                         return $result;
                     }
-                } else {
-                    if (count($parts) != 2 || strlen($parts[1]) < 2) {
-                        if ($fromId == $chatId) {
-                            $this->dispatchAsync(
-                                fn() => $this->getInfoByName(null, $chatId, 1, $bot_id),
-                                'sendMissingNameError'
-                            );
-                        }
-                    } else {
-                        $name = $parts[1];
-                        $this->dispatchAsync(
-                            fn() => $this->getInfoByName($name, $chatId, 1, $bot_id),
-                            'getInfoByName'
-                        );
-                    }
-
-                    return response()->json(['status' => 'party data sent'], 200);
                 }
             }
 
@@ -6410,7 +6394,7 @@ class MasterController extends Controller
     //     }
     // }
 
-    public function getInfoByName($data, $chatId, $page = 1, $bot_id)
+    public function getInfoByName($data, $chatId, $page = 1, $bot_id, $command = null)
     {
         try {
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
@@ -6496,7 +6480,7 @@ class MasterController extends Controller
                         'keyboard'   => $inlineKeyboard,
                         // 'pagination' => $pagination,
                         'pagination' => [
-                            'term'   => $data,
+                            'term'   => $command,
                             'page'   => $page,
                             'prev'   => $prevPage,
                             'next'   => $nextPage,
