@@ -66,6 +66,11 @@ class SendTelegramRepsonse extends Command
                     }
                     $updateFields['updated_at'] = now();
 
+                    \Log::info('$data->id');
+                    \Log::info($data->id);
+                    \Log::info('updateFields');
+                    \Log::info($updateFields);
+
                     DB::table('book_telegram_webhook_data')
                         ->where('id', $data->id)->update($updateFields);
                     // ->update([
