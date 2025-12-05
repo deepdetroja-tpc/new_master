@@ -5229,7 +5229,12 @@ class MasterController extends Controller
             ?? $data['callback_query']['data']
             ?? null;
 
-        \Log::info("EXTRACTED TEXT = $messageText");
+        $raw = $messageText;
+        $parts = explode(':', $raw);
+        $commandPart = $parts[2] ?? '';
+        $commandName = explode(',', $commandPart)[0];
+
+        \Log::info("COMMAND NAME = $commandName");
         // If communication project wrapped Telegram payload in `telegram_webhook_response`
         if (!empty($data['telegram_webhook_response'])) {
             $decoded = json_decode($data['telegram_webhook_response'], true) ?? [];
