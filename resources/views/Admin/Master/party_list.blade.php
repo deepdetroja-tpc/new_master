@@ -187,7 +187,7 @@
                                         @if (config('services.messaging.whatsapp.enabled'))
                                             <th>Whatsapp No</th>
                                         @endif
-                                        <th>Action</th>
+                                            <th>Action</th>
                                     </tr>
                                 </thead>
                                 <tbody>
