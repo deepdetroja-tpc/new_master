@@ -5250,7 +5250,9 @@ class MasterController extends Controller
                 $parts = array_map('trim', explode(',', $message));
 
                 if ($communicationEnabled) {
-                    $command = $parts ?? null;
+                    $command = $message ?? null;
+                    \Log::info($message);
+                    \Log::info("message");
                     if (count($parts) != 2 || strlen($parts[1]) < 2) {
                         if ($fromId == $chatId) {
                             $result = $this->getInfoByName(null, $chatId, 1, $bot_id, $command);
