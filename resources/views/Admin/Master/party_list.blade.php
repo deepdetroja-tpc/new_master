@@ -1,5 +1,29 @@
 @extends('Admin.template')
 @section('main-section')
+    <style>
+        #updateLogModalBody::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        #updateLogModalBody::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        #updateLogModalBody::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 4px;
+        }
+
+        #updateLogModalBody::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        /* Firefox support */
+        #updateLogModalBody {
+            scrollbar-width: auto;
+            scrollbar-color: #888 #f1f1f1;
+        }
+    </style>
     <div class="page-header">
         <div>
             <h2 class="main-content-title tx-24 mg-b-5">Party</h2>
@@ -396,6 +420,7 @@
         </div>
     </div>
     <!-- Update Log Modal -->
+    <!-- Update Log Modal -->
     <div id="updateLogModal" class="modal fade" role="dialog">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
@@ -405,7 +430,7 @@
                         <span>&times;</span>
                     </button>
                 </div>
-                <div class="modal-body">
+                <div class="modal-body" id="updateLogModalBody">
                     <div id="updateLogContent"></div>
                 </div>
                 <div class="modal-footer">
@@ -672,12 +697,12 @@
                     if (response.st === 'success') {
                         let content = '';
                         if (response.update_log && response.update_log.length > 0) {
-                            response.update_log.forEach(function(log) {
+                            response.update_log.sort((a, b) => b.log_number - a.log_number).forEach(function(
+                                log) {
                                 content += `
                             <div class="card mb-2">
                                 <div class="card-header">
-                                    <strong>Update #${log.log_number}</strong> - ${log.updated_at}
-                                    <br><small>By: ${log.updated_by_name}</small>
+                                    <strong>Updated By: ${log.updated_by_name}</strong> - [${log.updated_at}]
                                 </div>
                                 <div class="card-body">
                                     <strong>Previous Data:</strong><br>`;
@@ -695,8 +720,18 @@
                             </div>
                         `;
                             });
+
+                            // Apply scroll only if more than 5 records
+                            if (response.update_log.length > 5) {
+                                $('#updateLogModalBody').attr('style',
+                                    'height: 600px; overflow-y: scroll; border: 1px solid #ddd; padding: 15px;'
+                                );
+                            } else {
+                                $('#updateLogModalBody').attr('style', 'padding: 15px;');
+                            }
                         } else {
                             content = '<p>No update history found.</p>';
+                            $('#updateLogModalBody').attr('style', 'padding: 15px;');
                         }
                         $('#updateLogContent').html(content);
                         $('#updateLogModal').modal('show');
