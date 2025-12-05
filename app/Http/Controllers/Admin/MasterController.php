@@ -5301,8 +5301,14 @@ class MasterController extends Controller
         } else {
             $decoded = $data;
         }
-        \Log::info('decoded');
-        \Log::info($decoded);
+        $messageText =
+            $data['message']['text']
+            ?? $data['callback_query']['data']
+            ?? null;
+
+        $parts = explode(':', $messageText);
+        $commandPart = $parts[2] ?? '';
+        $commandName = explode(',', $commandPart)[0] ?? '';
 
         $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
@@ -5323,23 +5329,24 @@ class MasterController extends Controller
                 return response()->json(['status' => 'Unauthorized user catched'], 200);
             }
 
-            // ---- group pagination: group_page:2:SRN123:BOTID ----
-            if (str_starts_with($callbackData, "page:")) {
-                $parts   = explode(':', $callbackData);
-                $newPage = (int) ($parts[1] ?? 1);
-                $groupId = $parts[2] ?? '';
-                $cbBotId = $parts[3] ?? $bot_id;
+            if ($commandName === 'gbal') {
+                if (str_starts_with($callbackData, "page:")) {
+                    $parts   = explode(':', $callbackData);
+                    $newPage = (int) ($parts[1] ?? 1);
+                    $groupId = $parts[2] ?? '';
+                    $cbBotId = $parts[3] ?? $bot_id;
 
-                if ($communicationEnabled) {
-                    return $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $cbBotId);
+                    if ($communicationEnabled) {
+                        return $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $cbBotId);
+                    }
+
+                    $this->dispatchAsync(
+                        fn() => $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $cbBotId),
+                        'getInfoByGroupSRN'
+                    );
+
+                    return response()->json(['status' => 'callback handled'], 200);
                 }
-
-                $this->dispatchAsync(
-                    fn() => $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $cbBotId),
-                    'getInfoByGroupSRN'
-                );
-
-                return response()->json(['status' => 'callback handled'], 200);
             }
 
             // ---- party pagination: page:2:find,party: ----
