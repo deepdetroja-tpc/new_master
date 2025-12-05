@@ -83,6 +83,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/transaction/view-attachment/{id}/{type}', 'viewAttachment')->name('transaction.view.attachment');
 
         Route::post('/pending-transaction', 'pendingTransaction')->name('pending-transaction');
+        Route::post('/update-party', 'updateParty')->name('update.party');
+        Route::post('/get-party', 'getParty')->name('get.party');
     });
 });
-
