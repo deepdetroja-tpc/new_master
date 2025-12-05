@@ -60,6 +60,12 @@ trait DatabaseSetupTrait
             'tran_type',
             "`tran_type` VARCHAR(100) NULL AFTER `p_tran_id`"
         );
+
+        $this->addOrModifyColumn(
+            'party',
+            'update_log',
+            "`update_log` LONGTEXT NULL AFTER `group_id`"
+        );
     }
 
 

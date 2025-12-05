@@ -163,6 +163,7 @@
                                         @if (config('services.messaging.whatsapp.enabled'))
                                             <th>Whatsapp No</th>
                                         @endif
+                                        <th></th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -353,6 +354,66 @@
             </div>
         </div>
     </div>
+    <!-- Edit Party Modal -->
+    <!-- Edit Party Modal -->
+    <div id="editPartyModal" class="modal fade" role="dialog" aria-labelledby="editPartyModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editPartyModalLabel">Edit Party</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form action="{{ route('update.party') }}" class="edit-form-submit" method="post">
+                    @csrf
+                    <div class="modal-body">
+                        <input type="hidden" id="edit_party_id" name="party_id">
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="form-group">
+                                    <label for="edit_party_name">Party Name<span class="tx-danger">*</span></label>
+                                    <input type="text" class="form-control" id="edit_party_name" name="party_name">
+                                    <span class="tx-danger error_text edit_party_name_error"></span>
+                                </div>
+                                <div class="form-group">
+                                    <label for="edit_details">Details<span class="tx-danger">*</span></label>
+                                    <textarea class="form-control" id="edit_details" name="details" rows="3"></textarea>
+                                    <span class="tx-danger error_text edit_details_error"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="edit-error-msg tx-danger"></div>
+                        <div class="edit-form_proccessing tx-success"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-primary" id="update_party_btn" type="submit">Update</button>
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <!-- Update Log Modal -->
+    <div id="updateLogModal" class="modal fade" role="dialog">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Update History</h5>
+                    <button type="button" class="close" data-dismiss="modal">
+                        <span>&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div id="updateLogContent"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
 @endsection
 @section('scripts')
     <script type="text/javascript">
@@ -428,8 +489,13 @@
                         {
                             data: 'whatsapp_no',
                             name: 'whatsapp_no'
-                        }
-                    @endif
+                        },
+                    @endif {
+                        data: 'action',
+                        name: 'action',
+                        orderable: false,
+                        searchable: false
+                    }
                 ]
             });
         }
@@ -530,5 +596,113 @@
             $('#wpnoModal').modal('show');
             document.getElementById('whatsapp_no').value = id;
         };
+
+        function editParty(id) {
+            // Get party data via AJAX
+            $.ajax({
+                url: "{{ route('get.party') }}",
+                type: "POST",
+                data: {
+                    party_id: id,
+                    _token: $('meta[name="csrf-token"]').attr('content')
+                },
+                success: function(response) {
+                    if (response.st === 'success') {
+                        $('#edit_party_id').val(id);
+                        $('#edit_party_name').val(response.data.party_name);
+                        $('#edit_details').val(response.data.details);
+                        $('#editPartyModal').modal('show');
+                    }
+                }
+            });
+        }
+
+        // Separate handler for edit form
+        $('.edit-form-submit').on('submit', function(e) {
+            $('#update_party_btn').prop('disabled', true);
+            $('.edit-error-msg').html('');
+            $('.edit-form_proccessing').html('Please wait...');
+            e.preventDefault();
+
+            var aurl = $(this).attr('action');
+            var form = $(this);
+            var formdata = new FormData(form[0]);
+
+            $.ajax({
+                type: "POST",
+                url: aurl,
+                cache: false,
+                contentType: false,
+                processData: false,
+                data: formdata,
+                success: function(response) {
+                    if (response.st === 'success') {
+                        $('#editPartyModal').modal('hide');
+                        $('.edit-form_proccessing').html('');
+                        $('#update_party_btn').prop('disabled', false);
+                        Swal.fire("Success!", response.msg, "success");
+                        $('.data-table').DataTable().ajax.reload();
+                    } else {
+                        $('.edit-form_proccessing').html('');
+                        $('#update_party_btn').prop('disabled', false);
+                        $.each(response.error, function(prefix, val) {
+                            $('span.edit_' + prefix + '_error').text(val).show().delay(5000)
+                                .fadeOut();
+                        });
+                    }
+                },
+                error: function() {
+                    $('#update_party_btn').prop('disabled', false);
+                    $('.edit-form_proccessing').html('');
+                    Swal.fire("Error!", "Something went wrong", "error");
+                }
+            });
+        });
+
+        function viewUpdateLog(id) {
+            $.ajax({
+                url: "{{ route('get.party') }}",
+                type: "POST",
+                data: {
+                    party_id: id,
+                    get_update_log: true,
+                    _token: $('meta[name="csrf-token"]').attr('content')
+                },
+                success: function(response) {
+                    if (response.st === 'success') {
+                        let content = '';
+                        if (response.update_log && response.update_log.length > 0) {
+                            response.update_log.forEach(function(log) {
+                                content += `
+                            <div class="card mb-2">
+                                <div class="card-header">
+                                    <strong>Update #${log.log_number}</strong> - ${log.updated_at}
+                                    <br><small>By: ${log.updated_by_name}</small>
+                                </div>
+                                <div class="card-body">
+                                    <strong>Previous Data:</strong><br>`;
+
+                                // Only show fields that exist in previous_data
+                                if (log.previous_data.party_name !== undefined) {
+                                    content += `Party Name: ${log.previous_data.party_name}<br>`;
+                                }
+                                if (log.previous_data.details !== undefined) {
+                                    content += `Details: ${log.previous_data.details}<br>`;
+                                }
+
+                                content += `
+                                </div>
+                            </div>
+                        `;
+                            });
+                        } else {
+                            content = '<p>No update history found.</p>';
+                        }
+                        $('#updateLogContent').html(content);
+                        $('#updateLogModal').modal('show');
+                    }
+                }
+            });
+        }
     </script>
 @endsection

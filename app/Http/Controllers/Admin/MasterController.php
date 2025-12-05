@@ -210,13 +210,100 @@ class MasterController extends Controller
                     }
                     return '<button class="btn btn-sm btn-primary add-chat-btn"onclick="addWhatsAppNo(' . $row->srn . ')">Add</button>';
                 })
+                ->addColumn('action', function ($row) {
+                    $buttons = '<button class="btn btn-sm btn-primary" onclick="editParty(' . $row->srn . ')" title="Edit-Party"><i class="fas fa-edit"></i></button>';
+                    $buttons .= ' <button class="btn btn-sm btn-info" onclick="viewUpdateLog(' . $row->srn . ')" title="View Update Log"><i class="fas fa-eye"></i></button>';
+                    return $buttons;
+                })
                 ->addIndexColumn()
-                ->rawColumns(['chat_id', 'whatsapp_chat_id', 'email', 'whatsapp_no'])
+                ->rawColumns(['chat_id', 'whatsapp_chat_id', 'email', 'whatsapp_no', 'action'])
                 ->make(true);
         }
         $data['title'] = 'party_list';
         return view('Admin.Master.party_list', $data);
     }
+
+    public function updateParty(Request $request)
+    {
+        $rules = [
+            'party_name' => 'required',
+            'details' => 'required',
+        ];
+
+        $validator = Validator::make($request->all(), $rules);
+        if ($validator->fails()) {
+            return response()->json(['error' => $validator->errors()->toArray()]);
+        }
+
+        $currentParty = DB::table('party')->where('srn', $request->party_id)->first();
+
+        if (!$currentParty) {
+            return response()->json(['st' => 'error', 'msg' => 'Party not found']);
+        }
+
+        $partyNameChanged = $currentParty->party_name !== $request->party_name;
+        $detailsChanged = $currentParty->details !== $request->details;
+        $anyDataChanged = $partyNameChanged || $detailsChanged;
+
+        $updateData = [
+            'party_name' => $request->party_name,
+            'details' => $request->details,
+            'updated_at' => now(),
+        ];
+
+        if ($anyDataChanged) {
+            $existingLog = $currentParty->update_log ? json_decode($currentParty->update_log, true) : [];
+            $logNumber = count($existingLog) + 1;
+
+            $previousData = [];
+            if ($partyNameChanged) {
+                $previousData['party_name'] = $currentParty->party_name;
+            }
+            if ($detailsChanged) {
+                $previousData['details'] = $currentParty->details;
+            }
+
+            $newLogEntry = [
+                'log_number' => $logNumber,
+                'updated_by_id' => Auth::user()->id,
+                'updated_by_name' => Auth::user()->user_name,
+                'updated_at' => now()->setTimezone('Asia/Dubai')->format('Y-m-d H:i:s'),
+                'previous_data' => $previousData
+            ];
+
+            $existingLog[] = $newLogEntry;
+            $updateData['update_log'] = json_encode($existingLog);
+        }
+
+        $update = DB::table('party')->where('srn', $request->party_id)->update($updateData);
+
+        if ($update) {
+            $message = $anyDataChanged ? 'Party Updated Successfully' : 'Nothing was changed';
+            return response()->json(['st' => 'success', 'msg' => $message]);
+        } else {
+            return response()->json(['st' => 'error', 'msg' => 'Failed to update']);
+        }
+    }
+
+    public function getParty(Request $request)
+    {
+        $party = DB::table('party')->where('srn', $request->party_id)->first();
+
+        if ($party) {
+            $response = ['st' => 'success', 'data' => $party];
+
+            if ($request->get_update_log) {
+                $updateLog = $party->update_log ? json_decode($party->update_log, true) : [];
+                $updateLog = array_reverse($updateLog);
+                $response['update_log'] = $updateLog;
+            }
+
+            return response()->json($response);
+        }
+
+        return response()->json(['st' => 'error', 'msg' => 'Party not found']);
+    }
+
 
     public function groupIndex(Request $request)
     {
