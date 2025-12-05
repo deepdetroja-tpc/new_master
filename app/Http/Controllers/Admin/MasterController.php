@@ -4559,7 +4559,7 @@ class MasterController extends Controller
                 $this->dispatchAsync(fn() => $this->storeWebhookData($data, 'telegram', $bot_id), 'storeWebhookData');
 
                 if (!$isFirstBotToRespond) {
-                    \Log::info("Duplicate Telegram message detected - not responding again.");
+                    // \Log::info("Duplicate Telegram message detected - not responding again.");
                     return response()->json(['status' => 'skipped_duplicate_response'], 200);
                 }
 
@@ -5230,6 +5230,8 @@ class MasterController extends Controller
         } else {
             $decoded = $data;
         }
+         \Log::info('decoded');
+        \Log::info($decoded);
 
         $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
@@ -5238,6 +5240,8 @@ class MasterController extends Controller
         // ======================================================
         if (isset($decoded['callback_query'])) {
             $callback       = $decoded['callback_query'];
+            \Log::info('callback');
+            \Log::info($callback);
             $callbackData   = $callback['data'] ?? '';
             $callbackChatId = $callback['message']['chat']['id'] ?? null;
             $fromId         = $callback['from']['id'] ?? null;
@@ -5249,7 +5253,7 @@ class MasterController extends Controller
             }
 
             // ---- group pagination: group_page:2:SRN123:BOTID ----
-            if (str_starts_with($callbackData, "group_page:")) {
+            if (str_starts_with($callbackData, "page:")) {
                 $parts   = explode(':', $callbackData);
                 $newPage = (int) ($parts[1] ?? 1);
                 $groupId = $parts[2] ?? '';
@@ -5341,7 +5345,7 @@ class MasterController extends Controller
 
         try {
             if (!$isFirstBotToRespond) {
-                \Log::info("Duplicate Telegram message detected - not responding again.");
+                // \Log::info("Duplicate Telegram message detected - not responding again.");
                 return response()->json(['status' => 'skipped_duplicate_response'], 200);
             }
 
@@ -5485,8 +5489,6 @@ class MasterController extends Controller
             // ================== EXISTING LOGIC: gbal ==================
             if (str_starts_with(strtolower($message), 'gbal')) {
                 $parts = array_map('trim', explode(',', $message));
-                \Log::info('parts');
-                \Log::info($parts);
 
                 if ($communicationEnabled) {
                     if (count($parts) != 2 || empty($parts[1])) {
@@ -5496,7 +5498,7 @@ class MasterController extends Controller
                         }
                     } else {
                         $name = $parts[1];
-                        $result =  $this->getInfoByGroupSRN($name, $chatId, 1, $bot_id);
+                        $result =  $this->getInfoByGroupSRN($name, $chatId, 1, $bot_id,$message);
                         return $result;
                     }
                 } else {
@@ -9409,7 +9411,7 @@ class MasterController extends Controller
     }
 
     //for telegram command
-    public function getInfoByGroupSRN($data, $chatId, $page = 1, $bot_id = null)
+    public function getInfoByGroupSRN($data, $chatId, $page = 1, $bot_id = null , $cmd= null)
     {
         try {
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
@@ -9593,7 +9595,7 @@ class MasterController extends Controller
                     'keyboard'   => $inlineKeyboard,
                     // 'pagination' => $pagination,
                     'pagination' => [
-                        'term'   => $data,
+                        'term'   => $cmd,
                         'page'   => $page,
                         'prev'   => $prevPage,
                         'next'   => $nextPage,
