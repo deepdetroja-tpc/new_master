@@ -5132,9 +5132,6 @@ class MasterController extends Controller
             $decoded = $data;
         }
 
-        \Log::info('normalized decoded');
-        \Log::info($decoded);
-
         $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
         // ======================================================
@@ -5145,10 +5142,6 @@ class MasterController extends Controller
             $callbackData   = $callback['data'] ?? '';
             $callbackChatId = $callback['message']['chat']['id'] ?? null;
             $fromId         = $callback['from']['id'] ?? null;
-
-            \Log::info('callbackData');
-            \Log::info($callbackData);
-
             // Auth check for callbacks
             $user = DB::table('users')->where('telegram_user_id', $fromId)->first();
             if (!$user) {
@@ -5162,9 +5155,6 @@ class MasterController extends Controller
                 $newPage = (int) ($parts[1] ?? 1);
                 $groupId = $parts[2] ?? '';
                 $cbBotId = $parts[3] ?? $bot_id;
-
-                \Log::info('group_page parts');
-                \Log::info($parts);
 
                 if ($communicationEnabled) {
                     return $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $cbBotId);
@@ -5185,7 +5175,7 @@ class MasterController extends Controller
                 \Log::info($parts);
 
                 $newPage = (int) ($parts[1] ?? 1);
-                $param   = $parts[2] ?? '';       // "find,party" or maybe just "party"
+                $param   = $parts[2] ?? ''
                 $cbBotId = $parts[3] ?? $bot_id;
 
                 // Extract search term from "find,party" → "party"
@@ -6423,8 +6413,6 @@ class MasterController extends Controller
     public function getInfoByName($data, $chatId, $page = 1, $bot_id)
     {
         try {
-            \Log::info('page');
-            \Log::info($page);
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
             if (empty($data)) {
