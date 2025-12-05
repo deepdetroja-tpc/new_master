@@ -28,8 +28,8 @@ class SendTelegramRepsonse extends Command
             })
             ->where('status', 'pending')
             ->get();
-                        \Log::info('datas in cron');
-            \Log::info($datas);
+            // \Log::info('datas in cron');
+            // \Log::info($datas);
 
         // \Log::info("📥 Total pending rows found: " . $datas->count());
         foreach ($datas as $data) {
@@ -37,8 +37,8 @@ class SendTelegramRepsonse extends Command
             try {
                 $payload = json_decode($data->data, true) ?? [];
                 $request = new \Illuminate\Http\Request($payload);
-                \Log::info('request in cron');
-                \Log::info($request);
+                // \Log::info('request in cron');
+                // \Log::info($request);
                 $bot_id = $data->bot_id ?? null;
                 $result = app(MasterController::class)
                     ->handleWebhookCommunicationMode($request, $bot_id, $data->id);

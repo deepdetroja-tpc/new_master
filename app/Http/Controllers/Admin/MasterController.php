@@ -4719,8 +4719,8 @@ class MasterController extends Controller
     public function handleWebhookCommunicationMode($request, $bot_id, $webhookId = null)
     {
         $data = $request->all();
-        \Log::info('data');
-        \Log::info($data);
+        // \Log::info('data');
+        // \Log::info($data);
         // \Log::info("handleWebhookCommunicationMode called");
         // \Log::info($data);
         // $telegram_data = $data['telegram_webhook_response']['message'];
