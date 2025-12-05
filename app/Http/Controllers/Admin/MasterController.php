@@ -4547,7 +4547,7 @@ class MasterController extends Controller
                 $this->dispatchAsync(fn() => $this->storeWebhookData($data, 'telegram', $bot_id), 'storeWebhookData');
 
                 if (!$isFirstBotToRespond) {
-                    \Log::info("Duplicate Telegram message detected - not responding again.");
+                    // \Log::info("Duplicate Telegram message detected - not responding again.");
                     return response()->json(['status' => 'skipped_duplicate_response'], 200);
                 }
 
@@ -5218,6 +5218,8 @@ class MasterController extends Controller
         } else {
             $decoded = $data;
         }
+         \Log::info('decoded');
+            \Log::info($decoded);
 
         $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
@@ -5331,7 +5333,7 @@ class MasterController extends Controller
 
         try {
             if (!$isFirstBotToRespond) {
-                \Log::info("Duplicate Telegram message detected - not responding again.");
+                // \Log::info("Duplicate Telegram message detected - not responding again.");
                 return response()->json(['status' => 'skipped_duplicate_response'], 200);
             }
 
