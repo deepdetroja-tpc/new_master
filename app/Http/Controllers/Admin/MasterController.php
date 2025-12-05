@@ -5241,7 +5241,7 @@ class MasterController extends Controller
             }
 
             // ---- group pagination: group_page:2:SRN123:BOTID ----
-            if (str_starts_with($callbackData, "page:")) {
+            if (str_starts_with($callbackData, "g_page:")) {
                 $parts   = explode(':', $callbackData);
                 $newPage = (int) ($parts[1] ?? 1);
                 $groupId = $parts[2] ?? '';
