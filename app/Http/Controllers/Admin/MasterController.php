@@ -5386,8 +5386,8 @@ class MasterController extends Controller
             // ================== EXISTING LOGIC: gbal ==================
             if (str_starts_with(strtolower($message), 'gbal')) {
                 $parts = array_map('trim', explode(',', $message));
-                \Log::info('parts');
-                \Log::info($parts);
+                \Log::info('message');
+                \Log::info($message);
 
                 if ($communicationEnabled) {
                     if (count($parts) != 2 || empty($parts[1])) {
