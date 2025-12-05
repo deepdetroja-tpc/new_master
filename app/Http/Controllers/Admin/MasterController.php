@@ -4577,7 +4577,7 @@ class MasterController extends Controller
 
     public function handleWebhookNormalMode($request, $bot_id)
     {
-        if (!filter_var(env('TELEGRAM_ENABLED', false), FILTER_VALIDATE_BOOLEAN)) {
+        // if (!filter_var(env('TELEGRAM_ENABLED', false), FILTER_VALIDATE_BOOLEAN)) {
             if (!filter_var(config('services.messaging.telegram.enabled'), FILTER_VALIDATE_BOOLEAN)) {
                 \Log::info("Telegram is disabled");
                 return response()->json(['status' => 'telegram is disabled'], 200);
@@ -4883,7 +4883,7 @@ class MasterController extends Controller
             }
 
             return response()->json(['status' => 'success'], 200);
-        }
+        // }
     }
 
     // public function handleWebhookCommunicationMode($request, $bot_id, $webhookId = null)
