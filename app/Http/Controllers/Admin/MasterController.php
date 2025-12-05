@@ -5131,8 +5131,6 @@ class MasterController extends Controller
         } else {
             $decoded = $data;
         }
-        \Log::info('decoded');
-        \Log::info($decoded);
 
         $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
@@ -9484,13 +9482,29 @@ class MasterController extends Controller
             //         'keyboard' => $inlineKeyboard,
             //     ];
             // }
+            $prevPage = $page > 1 ? $page - 1 : null;
+            $nextPage = $page < $totalPages ? $page + 1 : null;
+
             if ($communicationEnabled) {
                 $cleanMessage = str_replace(['*', '`'], '', $finalMessage);
 
+                // return [
+                //     'message'  => $cleanMessage,
+                //     'keyboard' => $inlineKeyboard,
+                //     'pagination' => $pagination,
+                // ];
+
                 return [
-                    'message'  => $cleanMessage,
-                    'keyboard' => $inlineKeyboard,
-                    'pagination' => $pagination,
+                    'message'    => $cleanMessage,
+                    'keyboard'   => $inlineKeyboard,
+                    // 'pagination' => $pagination,
+                    'pagination' => [
+                        'term'   => $data,
+                        'page'   => $page,
+                        'prev'   => $prevPage,
+                        'next'   => $nextPage,
+                        'bot_id' => $bot_id,
+                    ],
                 ];
             }
 
