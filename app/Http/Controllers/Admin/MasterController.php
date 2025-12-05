@@ -241,15 +241,26 @@ class MasterController extends Controller
             return response()->json(['st' => 'error', 'msg' => 'Party not found']);
         }
 
+
+        // if (empty($currentParty->detail)) {
+        //     DB::table('party')
+        //         ->where('srn', $request->party_id)
+        //         ->update(['details' => $request->details]);
+        // }
+
         $partyNameChanged = $currentParty->party_name !== $request->party_name;
         $detailsChanged = $currentParty->details !== $request->details;
         $anyDataChanged = $partyNameChanged || $detailsChanged;
 
         $updateData = [
             'party_name' => $request->party_name,
-            'details' => $request->details,
             'updated_at' => now(),
         ];
+
+        // Only update details if it's not empty or null
+        if (!empty($request->details)) {
+            $updateData['details'] = $request->details;
+        }
 
         if ($anyDataChanged) {
             $existingLog = $currentParty->update_log ? json_decode($currentParty->update_log, true) : [];
@@ -260,7 +271,7 @@ class MasterController extends Controller
                 $previousData['party_name'] = $currentParty->party_name;
             }
             if ($detailsChanged) {
-                $previousData['details'] = $currentParty->details;
+                $previousData['details'] = $currentParty->details ?: $request->details;
             }
 
             $newLogEntry = [
@@ -284,6 +295,7 @@ class MasterController extends Controller
             return response()->json(['st' => 'error', 'msg' => 'Failed to update']);
         }
     }
+
 
     public function getParty(Request $request)
     {
