@@ -9485,6 +9485,8 @@ class MasterController extends Controller
     public function getInfoByGroupSRN($data, $chatId, $page = 1, $bot_id = null, $cmd = null)
     {
         try {
+            \Log::info('data');
+            \Log::info($data);
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
             if (empty($data)) {
