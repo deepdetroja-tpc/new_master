@@ -4766,7 +4766,7 @@ class MasterController extends Controller
             if (isset($data['callback_query'])) {
                 $callbackData = $data['callback_query']['data'];
                 $callbackChatId = $data['callback_query']['message']['chat']['id'];
-                
+
                 if (str_starts_with($callbackData, "group_page:")) {
                     $parts = explode(':', $callbackData);
                     $newPage = (int) $parts[1];
@@ -4780,6 +4780,8 @@ class MasterController extends Controller
                 } elseif (str_starts_with($callbackData, "page:")) {
                     $parts = explode(':', $callbackData);
                     $newPage = (int) $parts[1];
+                    \Log::info('parts');
+                    \Log::info($parts);
                     $param = $parts[2] ?? '';
                     $botId = $parts[3] ?? null;
                     $cbBotId = $parts[3] ?? $bot_id;
