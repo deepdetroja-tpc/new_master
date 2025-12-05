@@ -42,7 +42,7 @@
 
         /* Make child rows slightly indented and visually lighter */
         tr.child-linked td:first-child {
-            font-style: italic;
+            /* font-style: italic; */
         }
         
     </style>
