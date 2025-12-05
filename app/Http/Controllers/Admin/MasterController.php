@@ -5175,7 +5175,7 @@ class MasterController extends Controller
                 \Log::info($parts);
 
                 $newPage = (int) ($parts[1] ?? 1);
-                $param   = $parts[2] ?? ''
+                $param   = $parts[2] ?? '';
                 $cbBotId = $parts[3] ?? $bot_id;
 
                 // Extract search term from "find,party" → "party"
