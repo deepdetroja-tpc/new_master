@@ -5224,14 +5224,16 @@ class MasterController extends Controller
     {
         // 1) Normalize incoming data
         $data = $request->all();
+        \Log::info('data');
+        \Log::info($data);
         // If communication project wrapped Telegram payload in `telegram_webhook_response`
         if (!empty($data['telegram_webhook_response'])) {
             $decoded = json_decode($data['telegram_webhook_response'], true) ?? [];
         } else {
             $decoded = $data;
         }
-         \Log::info('decoded');
-        \Log::info($decoded);
+        //  \Log::info('decoded');
+        // \Log::info($decoded);
 
         $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
@@ -5240,8 +5242,6 @@ class MasterController extends Controller
         // ======================================================
         if (isset($decoded['callback_query'])) {
             $callback       = $decoded['callback_query'];
-            \Log::info('callback');
-            \Log::info($callback);
             $callbackData   = $callback['data'] ?? '';
             $callbackChatId = $callback['message']['chat']['id'] ?? null;
             $fromId         = $callback['from']['id'] ?? null;
