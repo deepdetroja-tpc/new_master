@@ -5226,6 +5226,8 @@ class MasterController extends Controller
         // ======================================================
         if (isset($decoded['callback_query'])) {
             $callback       = $decoded['callback_query'];
+            \Log::info('callback');
+            \Log::info($callback);
             $callbackData   = $callback['data'] ?? '';
             $callbackChatId = $callback['message']['chat']['id'] ?? null;
             $fromId         = $callback['from']['id'] ?? null;
