@@ -5131,6 +5131,8 @@ class MasterController extends Controller
         } else {
             $decoded = $data;
         }
+        \Log::info('decoded');
+        \Log::info($decoded['message']['text']);
 
         $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
@@ -5155,13 +5157,6 @@ class MasterController extends Controller
                 $newPage = (int) ($parts[1] ?? 1);
                 $groupId = $parts[2] ?? '';
                 $cbBotId = $parts[3] ?? $bot_id;
-
-                \Log::info('group_page callback parsed', [
-                    'callback_data' => $callbackData,
-                    'page'          => $newPage,
-                    'groupId'       => $groupId,
-                    'bot_id'        => $cbBotId,
-                ]);
 
                 if ($communicationEnabled) {
                     return $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $cbBotId);
