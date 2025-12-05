@@ -5185,6 +5185,7 @@ class MasterController extends Controller
                 } else {
                     $searchTerm = $param;
                 }
+                $command = $param ?? null;
 
                 \Log::info('resolved searchTerm from callback', [
                     'searchTerm' => $searchTerm,
@@ -5194,12 +5195,12 @@ class MasterController extends Controller
 
                 if ($communicationEnabled) {
                     // Return array to cron (message + keyboard + pagination)
-                    return $this->getInfoByName($searchTerm, $callbackChatId, $newPage, $cbBotId);
+                    return $this->getInfoByName($searchTerm, $callbackChatId, $newPage, $cbBotId, $command);
                 }
 
                 // Non-communication mode → direct send
                 $this->dispatchAsync(
-                    fn() => $this->getInfoByName($searchTerm, $callbackChatId, $newPage, $cbBotId),
+                    fn() => $this->getInfoByName($searchTerm, $callbackChatId, $newPage, $cbBotId, $command),
                     'getInfoByName'
                 );
 
@@ -5251,8 +5252,8 @@ class MasterController extends Controller
 
                 if ($communicationEnabled) {
                     $command = $message ?? null;
-                    \Log::info($message);
-                    \Log::info("message");
+                    // \Log::info($message);
+                    // \Log::info("message");
                     if (count($parts) != 2 || strlen($parts[1]) < 2) {
                         if ($fromId == $chatId) {
                             $result = $this->getInfoByName(null, $chatId, 1, $bot_id, $command);
