@@ -5224,6 +5224,8 @@ class MasterController extends Controller
     {
         // 1) Normalize incoming data
         $data = $request->all();
+        \Log::info('data');
+        \Log::info($data);
         // If communication project wrapped Telegram payload in `telegram_webhook_response`
         if (!empty($data['telegram_webhook_response'])) {
             $decoded = json_decode($data['telegram_webhook_response'], true) ?? [];
@@ -5496,7 +5498,7 @@ class MasterController extends Controller
                         }
                     } else {
                         $name = $parts[1];
-                        $result =  $this->getInfoByGroupSRN($name, $chatId, 1, $bot_id,$message);
+                        $result =  $this->getInfoByGroupSRN($name, $chatId, 1, $bot_id, $message);
                         return $result;
                     }
                 } else {
@@ -9409,7 +9411,7 @@ class MasterController extends Controller
     }
 
     //for telegram command
-    public function getInfoByGroupSRN($data, $chatId, $page = 1, $bot_id = null , $cmd= null)
+    public function getInfoByGroupSRN($data, $chatId, $page = 1, $bot_id = null, $cmd = null)
     {
         try {
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
