@@ -684,6 +684,61 @@
             });
         });
 
+        // function viewUpdateLog(id) {
+        //     $.ajax({
+        //         url: "{{ route('get.party') }}",
+        //         type: "POST",
+        //         data: {
+        //             party_id: id,
+        //             get_update_log: true,
+        //             _token: $('meta[name="csrf-token"]').attr('content')
+        //         },
+        //         success: function(response) {
+        //             if (response.st === 'success') {
+        //                 let content = '';
+        //                 if (response.update_log && response.update_log.length > 0) {
+        //                     response.update_log.sort((a, b) => b.log_number - a.log_number).forEach(function(
+        //                         log) {
+        //                         content += `
+    //                     <div class="card mb-2">
+    //                         <div class="card-header">
+    //                             <strong>Updated By: ${log.updated_by_name}</strong> - [${log.updated_at}]
+    //                         </div>
+    //                         <div class="card-body">
+    //                             <strong>Previous Data:</strong><br>`;
+
+        //                         // Only show fields that exist in previous_data
+        //                         if (log.previous_data.party_name !== undefined) {
+        //                             content += `Party Name: ${log.previous_data.party_name}<br>`;
+        //                         }
+        //                         if (log.previous_data.details !== undefined) {
+        //                             content += `Details: ${log.previous_data.details}<br>`;
+        //                         }
+
+        //                         content += `
+    //                         </div>
+    //                     </div>
+    //                 `;
+        //                     });
+
+        //                     // Apply scroll only if more than 5 records
+        //                     if (response.update_log.length > 5) {
+        //                         $('#updateLogModalBody').attr('style',
+        //                             'height: 600px; overflow-y: scroll; border: 1px solid #ddd; padding: 15px;'
+        //                         );
+        //                     } else {
+        //                         $('#updateLogModalBody').attr('style', 'padding: 15px;');
+        //                     }
+        //                 } else {
+        //                     content = '<p>No update history found.</p>';
+        //                     $('#updateLogModalBody').attr('style', 'padding: 15px;');
+        //                 }
+        //                 $('#updateLogContent').html(content);
+        //                 $('#updateLogModal').modal('show');
+        //             }
+        //         }
+        //     });
+        // }
         function viewUpdateLog(id) {
             $.ajax({
                 url: "{{ route('get.party') }}",
@@ -700,14 +755,29 @@
                             response.update_log.sort((a, b) => b.log_number - a.log_number).forEach(function(
                                 log) {
                                 content += `
-                            <div class="card mb-2">
-                                <div class="card-header">
-                                    <strong>Updated By: ${log.updated_by_name}</strong> - [${log.updated_at}]
-                                </div>
-                                <div class="card-body">
-                                    <strong>Previous Data:</strong><br>`;
+                        <div class="card mb-2">
+                            <div class="card-header">
+                                <strong>Updated By: ${log.updated_by_name}</strong> - [${log.updated_at}]
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <strong>Updated Data:</strong><br>`;
 
-                                // Only show fields that exist in previous_data
+                                // Show updated data in left column
+                                if (log.updated_data && log.updated_data.party_name !== undefined) {
+                                    content += `Party Name: ${log.updated_data.party_name}<br>`;
+                                }
+                                if (log.updated_data && log.updated_data.details !== undefined) {
+                                    content += `Details: ${log.updated_data.details}<br>`;
+                                }
+
+                                content += `
+                                    </div>
+                                    <div class="col-md-6">
+                                        <strong>Previous Data:</strong><br>`;
+
+                                // Show previous data in right column
                                 if (log.previous_data.party_name !== undefined) {
                                     content += `Party Name: ${log.previous_data.party_name}<br>`;
                                 }
@@ -716,9 +786,10 @@
                                 }
 
                                 content += `
+                                    </div>
                                 </div>
                             </div>
-                        `;
+                        </div>`;
                             });
 
                             // Apply scroll only if more than 5 records

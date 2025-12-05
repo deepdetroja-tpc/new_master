@@ -223,6 +223,78 @@ class MasterController extends Controller
         return view('Admin.Master.party_list', $data);
     }
 
+    // public function updateParty(Request $request)
+    // {
+    //     $rules = [
+    //         'party_name' => 'required',
+    //         'details' => 'required',
+    //     ];
+
+    //     $validator = Validator::make($request->all(), $rules);
+    //     if ($validator->fails()) {
+    //         return response()->json(['error' => $validator->errors()->toArray()]);
+    //     }
+
+    //     $currentParty = DB::table('party')->where('srn', $request->party_id)->first();
+
+    //     if (!$currentParty) {
+    //         return response()->json(['st' => 'error', 'msg' => 'Party not found']);
+    //     }
+
+
+    //     // if (empty($currentParty->detail)) {
+    //     //     DB::table('party')
+    //     //         ->where('srn', $request->party_id)
+    //     //         ->update(['details' => $request->details]);
+    //     // }
+
+    //     $partyNameChanged = $currentParty->party_name !== $request->party_name;
+    //     $detailsChanged = $currentParty->details !== $request->details;
+    //     $anyDataChanged = $partyNameChanged || $detailsChanged;
+
+    //     $updateData = [
+    //         'party_name' => $request->party_name,
+    //         'updated_at' => now(),
+    //     ];
+
+    //     // Only update details if it's not empty or null
+    //     if (!empty($request->details)) {
+    //         $updateData['details'] = $request->details;
+    //     }
+
+    //     if ($anyDataChanged) {
+    //         $existingLog = $currentParty->update_log ? json_decode($currentParty->update_log, true) : [];
+    //         $logNumber = count($existingLog) + 1;
+
+    //         $previousData = [];
+    //         if ($partyNameChanged) {
+    //             $previousData['party_name'] = $currentParty->party_name;
+    //         }
+    //         if ($detailsChanged) {
+    //             $previousData['details'] = $currentParty->details ?: $request->details;
+    //         }
+
+    //         $newLogEntry = [
+    //             'log_number' => $logNumber,
+    //             'updated_by_id' => Auth::user()->id,
+    //             'updated_by_name' => Auth::user()->user_name,
+    //             'updated_at' => now()->setTimezone('Asia/Dubai')->format('Y-m-d H:i:s'),
+    //             'previous_data' => $previousData
+    //         ];
+
+    //         $existingLog[] = $newLogEntry;
+    //         $updateData['update_log'] = json_encode($existingLog);
+    //     }
+
+    //     $update = DB::table('party')->where('srn', $request->party_id)->update($updateData);
+
+    //     if ($update) {
+    //         $message = $anyDataChanged ? 'Party Updated Successfully' : 'Nothing was changed';
+    //         return response()->json(['st' => 'success', 'msg' => $message]);
+    //     } else {
+    //         return response()->json(['st' => 'error', 'msg' => 'Failed to update']);
+    //     }
+    // }
     public function updateParty(Request $request)
     {
         $rules = [
@@ -240,13 +312,6 @@ class MasterController extends Controller
         if (!$currentParty) {
             return response()->json(['st' => 'error', 'msg' => 'Party not found']);
         }
-
-
-        // if (empty($currentParty->detail)) {
-        //     DB::table('party')
-        //         ->where('srn', $request->party_id)
-        //         ->update(['details' => $request->details]);
-        // }
 
         $partyNameChanged = $currentParty->party_name !== $request->party_name;
         $detailsChanged = $currentParty->details !== $request->details;
@@ -267,11 +332,15 @@ class MasterController extends Controller
             $logNumber = count($existingLog) + 1;
 
             $previousData = [];
+            $updatedData = [];
+
             if ($partyNameChanged) {
                 $previousData['party_name'] = $currentParty->party_name;
+                $updatedData['party_name'] = $request->party_name;
             }
             if ($detailsChanged) {
                 $previousData['details'] = $currentParty->details ?: $request->details;
+                $updatedData['details'] = $request->details;
             }
 
             $newLogEntry = [
@@ -279,7 +348,8 @@ class MasterController extends Controller
                 'updated_by_id' => Auth::user()->id,
                 'updated_by_name' => Auth::user()->user_name,
                 'updated_at' => now()->setTimezone('Asia/Dubai')->format('Y-m-d H:i:s'),
-                'previous_data' => $previousData
+                'previous_data' => $previousData,
+                'updated_data' => $updatedData
             ];
 
             $existingLog[] = $newLogEntry;
@@ -295,6 +365,7 @@ class MasterController extends Controller
             return response()->json(['st' => 'error', 'msg' => 'Failed to update']);
         }
     }
+
 
 
     public function getParty(Request $request)
@@ -5230,7 +5301,7 @@ class MasterController extends Controller
         } else {
             $decoded = $data;
         }
-         \Log::info('decoded');
+        \Log::info('decoded');
         \Log::info($decoded);
 
         $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
@@ -5498,7 +5569,7 @@ class MasterController extends Controller
                         }
                     } else {
                         $name = $parts[1];
-                        $result =  $this->getInfoByGroupSRN($name, $chatId, 1, $bot_id,$message);
+                        $result =  $this->getInfoByGroupSRN($name, $chatId, 1, $bot_id, $message);
                         return $result;
                     }
                 } else {
@@ -9411,7 +9482,7 @@ class MasterController extends Controller
     }
 
     //for telegram command
-    public function getInfoByGroupSRN($data, $chatId, $page = 1, $bot_id = null , $cmd= null)
+    public function getInfoByGroupSRN($data, $chatId, $page = 1, $bot_id = null, $cmd = null)
     {
         try {
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
