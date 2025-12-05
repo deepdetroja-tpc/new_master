@@ -5306,8 +5306,8 @@ class MasterController extends Controller
             ?? $data['callback_query']['data']
             ?? null;
 
-        $parts = explode(':', $messageText);
-        $commandPart = $parts[2] ?? '';
+        $cm_parts = explode(':', $messageText);
+        $commandPart = $cm_parts[2] ?? '';
         $commandName = explode(',', $commandPart)[0] ?? '';
 
         $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
