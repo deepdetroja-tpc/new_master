@@ -5224,8 +5224,12 @@ class MasterController extends Controller
     {
         // 1) Normalize incoming data
         $data = $request->all();
-        \Log::info('data');
-        \Log::info($data['telegram_webhook_response']);
+        $messageText =
+            $data['message']['text']
+            ?? $data['callback_query']['data']
+            ?? null;
+
+        \Log::info("EXTRACTED TEXT = $messageText");
         // If communication project wrapped Telegram payload in `telegram_webhook_response`
         if (!empty($data['telegram_webhook_response'])) {
             $decoded = json_decode($data['telegram_webhook_response'], true) ?? [];
