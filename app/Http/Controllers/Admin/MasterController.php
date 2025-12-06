@@ -6672,7 +6672,8 @@ class MasterController extends Controller
             $date = now()->format('Y-m-d H:i:s');
 
 
-            if ($drid && $crid && $tras_amount > 0 && $note) {
+            // if ($drid && $crid && $tras_amount > 0 && $note) {
+            if ($drid && $crid && $tras_amount > 0) {
 
                 $pendingTransaction = PendingTransaction::create([
                     'user_id'       => $userId,
@@ -6692,7 +6693,11 @@ class MasterController extends Controller
 
                 $responseMessage = "Date: *$date*\n";
                 $responseMessage .= $srn ? "Srn: *$srn*\n" : "Type: *$type*\n";
-                $responseMessage .= "Debit Party: *$dr_party*\nCredit Party: *$cr_party*\nAmount: *$tras_amount*\nNote: *$note*";
+                $responseMessage .= "Debit Party: *$dr_party*\nCredit Party: *$cr_party*\nAmount: *$tras_amount*\n";
+
+                if (!empty($note)) {
+                    $responseMessage .= "Note: *$note*";
+                }
 
                 // if ($communicationEnabled) {
                 //     return [
