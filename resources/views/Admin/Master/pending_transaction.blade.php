@@ -40,11 +40,54 @@
             border-top: none !important;
         }
 
+        /* Default (large screens) */
+        tr.child-linked td:last-child .btn {
+            margin-top: -35px !important;
+        }
+
+        /* Medium screens (tablets) */
+        @media (max-width: 992px) {
+            tr.child-linked td:last-child .btn:nth-child(1) {
+                margin-top: -45px !important;
+            }
+
+            tr.child-linked td:last-child .btn:nth-child(2) {
+                margin-top: -10px !important;
+            }
+
+            tr.parent-linked td:last-child .btn:nth-child(1) {
+                margin-top: -12px !important;
+            }
+
+            tr.parent-linked td:last-child .btn:nth-child(2) {
+                margin-top: 3px !important;
+            }
+        }
+
+        /* Small screens (mobile phones) */
+        @media (max-width: 576px) {
+            tr.child-linked td:last-child .btn:nth-child(1) {
+                margin-top: -45px !important;
+            }
+
+            tr.child-linked td:last-child .btn:nth-child(2) {
+                margin-top: -10px !important;
+            }
+
+            tr.parent-linked td:last-child .btn:nth-child(1) {
+                margin-top: -12px !important;
+            }
+
+            tr.parent-linked td:last-child .btn:nth-child(2) {
+                margin-top: 3px !important;
+            }
+        }
+
+
         /* Make child rows slightly indented and visually lighter */
         tr.child-linked td:first-child {
             /* font-style: italic; */
         }
-        
     </style>
     <div class="page-header">
         <div>
@@ -231,30 +274,109 @@
                 ]
             });
 
-            $(document).on('change', '.status-dropdown', function() {
+            // $(document).on('change', '.status-dropdown', function() {
+            //     var srn = $(this).data('srn');
+            //     var currency = $(this).data('currency');
+            //     var status = $(this).val();
+            //     var row = $(this).closest('tr');
+            //     var dropdown = $(this);
+
+            //     Swal.fire({
+            //         title: 'Are you sure?',
+            //         text: "Do you want to change the status to '" + status + "'?",
+            //         icon: 'warning',
+            //         showCancelButton: true,
+            //         confirmButtonColor: '#3085d6',
+            //         cancelButtonColor: '#d33',
+            //         confirmButtonText: 'Yes, change it!',
+            //         cancelButtonText: 'Cancel',
+            //         customClass: {
+            //             popup: 'custom-swal',
+            //             title: 'custom-swal-title',
+            //             content: 'custom-content'
+            //         }
+            //     }).then((result) => {
+            //         if (result.isConfirmed) {
+            //             //  Show single loader alert
+            //             Swal.fire({
+            //                 title: 'Processing...',
+            //                 allowOutsideClick: false,
+            //                 didOpen: () => {
+            //                     Swal.showLoading();
+            //                 },
+            //                 showConfirmButton: false
+            //             });
+
+            //             $.ajax({
+            //                 url: "{{ route('update_status') }}",
+            //                 type: "POST",
+            //                 data: {
+            //                     _token: "{{ csrf_token() }}",
+            //                     srn: srn,
+            //                     currency: currency,
+            //                     status: status
+            //                 },
+            //                 success: function(res) {
+            //                     Swal.close(); //  Hide loader
+
+            //                     if (res.success) {
+            //                         Swal.fire({
+            //                             icon: 'success',
+            //                             title: 'Updated!',
+            //                             text: 'Transaction status has been changed successfully.',
+            //                             timer: 1500,
+            //                             showConfirmButton: false
+            //                         });
+
+            //                         //  Remove row after success
+            //                         table.row(row).remove().draw(false);
+            //                         rejectTable.ajax.reload(null, false);
+            //                     } else {
+            //                         Swal.fire({
+            //                             icon: 'error',
+            //                             title: 'Error!',
+            //                             text: res.message ||
+            //                                 'Something went wrong!'
+            //                         });
+            //                     }
+            //                 },
+            //                 error: function() {
+            //                     Swal.close();
+            //                     Swal.fire({
+            //                         icon: 'error',
+            //                         title: 'Failed!',
+            //                         text: 'Unable to update the status. Try again later.'
+            //                     });
+            //                 }
+            //             });
+
+            //         } else {
+            //             // Reset dropdown if user cancels
+            //             dropdown.val('pending');
+            //         }
+            //     });
+            // });
+            // Replace the dropdown change handler with this button click handler
+            $(document).on('click', '.status-btn', function() {
                 var srn = $(this).data('srn');
                 var currency = $(this).data('currency');
-                var status = $(this).val();
+                var status = $(this).data('status');
                 var row = $(this).closest('tr');
-                var dropdown = $(this);
+                var button = $(this);
+
+                var statusText = status === 'success' ? 'Approve' : 'Reject';
 
                 Swal.fire({
                     title: 'Are you sure?',
-                    text: "Do you want to change the status to '" + status + "'?",
+                    text: "Do you want to " + statusText + " this transaction?",
                     icon: 'warning',
                     showCancelButton: true,
-                    confirmButtonColor: '#3085d6',
-                    cancelButtonColor: '#d33',
-                    confirmButtonText: 'Yes, change it!',
-                    cancelButtonText: 'Cancel',
-                    customClass: {
-                        popup: 'custom-swal',
-                        title: 'custom-swal-title',
-                        content: 'custom-content'
-                    }
+                    confirmButtonColor: status === 'success' ? '#28a745' : '#dc3545',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Yes, ' + statusText + '!',
+                    cancelButtonText: 'Cancel'
                 }).then((result) => {
                     if (result.isConfirmed) {
-                        //  Show single loader alert
                         Swal.fire({
                             title: 'Processing...',
                             allowOutsideClick: false,
@@ -274,18 +396,18 @@
                                 status: status
                             },
                             success: function(res) {
-                                Swal.close(); //  Hide loader
+                                Swal.close();
 
                                 if (res.success) {
                                     Swal.fire({
                                         icon: 'success',
                                         title: 'Updated!',
-                                        text: 'Transaction status has been changed successfully.',
+                                        text: 'Transaction has been ' +
+                                            statusText + 'd successfully.',
                                         timer: 1500,
                                         showConfirmButton: false
                                     });
 
-                                    //  Remove row after success
                                     table.row(row).remove().draw(false);
                                     rejectTable.ajax.reload(null, false);
                                 } else {
@@ -301,18 +423,15 @@
                                 Swal.close();
                                 Swal.fire({
                                     icon: 'error',
-                                    title: 'Failed!',
-                                    text: 'Unable to update the status. Try again later.'
+                                    title: 'Error!',
+                                    text: 'Failed to update status.'
                                 });
                             }
                         });
-
-                    } else {
-                        // Reset dropdown if user cancels
-                        dropdown.val('pending');
                     }
                 });
             });
+
 
 
         });

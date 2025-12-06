@@ -1951,6 +1951,217 @@ class MasterController extends Controller
     }
 
 
+    // public function all_statement_list(Request $req)
+    // {
+    //     if ($req->ajax()) {
+    //         $transactionTable = "transaction_{$req->type}";
+    //         $partyId = $req->party;
+
+    //         $builder = DB::table("{$transactionTable} as t")
+    //             ->join('users as u', 'u.id', '=', 't.user_id')
+    //             ->join('party as pd', 'pd.srn', '=', 't.dr_party')
+    //             ->join('party as pc', 'pc.srn', '=', 't.cr_party')
+    //             ->select(
+    //                 't.srn',
+    //                 't.timest',
+    //                 'u.user_name',
+    //                 't.amount',
+    //                 't.note',
+    //                 't.long_note',
+    //                 't.attachment',
+    //                 't.dr_party_balance',
+    //                 't.cr_party_balance',
+    //                 't.dr_party',
+    //                 't.cr_party',
+    //                 'pd.party_name as dr_party_name',
+    //                 'pc.party_name as cr_party_name'
+    //             )
+    //             ->where(function ($q) use ($partyId) {
+    //                 $q->where('t.dr_party', $partyId)->orWhere('t.cr_party', $partyId);
+    //             })
+    //             // ->orderBy('t.srn', 'asc');
+    //             ->orderByDesc('t.srn');
+
+    //         if (!empty($req->fromdate && $req->todate)) {
+    //             $fromdate = Carbon::parse($req->fromdate);
+    //             $todate = Carbon::parse($req->todate);
+    //             $builder->whereDate('t.timest', '>=', $fromdate->format('Y-m-d'));
+    //             $builder->whereDate('t.timest', '<=', $todate->format('Y-m-d'));
+    //         }
+
+    //         $confirmedRows = collect();
+    //         foreach ($builder->get() as $data) {
+    //             $row = [];
+    //             $row['srn'] = $data->srn;
+    //             $row['date'] = $data->timest;
+    //             $row['user_name'] = $data->user_name;
+    //             $row['amount'] = $data->amount;
+    //             $row['note'] = $data->note;
+    //             $row['long_note'] = $data->long_note;
+    //             $row['attachment'] = $data->attachment;
+    //             $row['status_flag'] = 'confirmed';
+    //             if ($data->dr_party == $partyId) {
+    //                 $row['cr_party_balance'] = '-';
+    //                 $row['dr_party_balance'] = $data->amount;
+    //                 $row['cbalance'] = $data->dr_party_balance;
+    //                 $row['party_name'] = $data->dr_party_name;
+    //                 $row['opp_party_name'] = $data->cr_party_name;
+    //             } elseif ($data->cr_party == $partyId) {
+    //                 $row['cr_party_balance'] = $data->amount;
+    //                 $row['dr_party_balance'] = '-';
+    //                 $row['cbalance'] = $data->cr_party_balance;
+    //                 $row['party_name'] = $data->cr_party_name;
+    //                 $row['opp_party_name'] = $data->dr_party_name;
+    //             } else {
+    //                 $row['cbalance'] = 0;
+    //             }
+    //             $confirmedRows->push((object) $row);
+    //         }
+
+    //         $pendingQuery = DB::table('pending_transactions as p')
+    //             ->join('users as u', 'u.id', '=', 'p.user_id')
+    //             ->join('party as pd', 'pd.srn', '=', 'p.dr_party')
+    //             ->join('party as pc', 'pc.srn', '=', 'p.cr_party')
+    //             ->select(
+    //                 'p.id as srn',
+    //                 'u.user_name',
+    //                 'p.tr_amount as amount',
+    //                 'p.note',
+    //                 'p.dr_party as dr_party_id',
+    //                 'p.cr_party as cr_party_id',
+    //                 'pd.party_name as dr_party_name',
+    //                 'pc.party_name as cr_party_name',
+    //                 'p.timest as pending_timest'
+    //             )
+    //             ->where('p.status', 'pending')
+    //             ->where(function ($q) use ($partyId) {
+    //                 $q->where('p.dr_party', $partyId)->orWhere('p.cr_party', $partyId);
+    //             });
+
+    //         if (!empty($req->type)) {
+    //             $currency = strtoupper($req->type);
+    //             $pendingQuery->where(function ($q) use ($currency) {
+    //                 $q->where(function ($sub) use ($currency) {
+    //                     $sub->whereNull('p.p_tran_id')
+    //                         ->whereRaw("SUBSTRING_INDEX(p.currency, '-', 1) = ?", [$currency]);
+    //                 })->orWhere(function ($sub) use ($currency) {
+    //                     $sub->whereNotNull('p.p_tran_id')
+    //                         ->whereRaw("SUBSTRING_INDEX(p.currency, '-', -1) = ?", [$currency]);
+    //                 });
+    //             });
+    //         }
+    //         $pendingRows = collect();
+    //         $pendingRaw = $pendingQuery->orderByDesc('p.id')->get();
+    //         foreach ($pendingRaw as $p) {
+    //             $lastDr = DB::table($transactionTable)
+    //                 ->where(function ($q) use ($p) {
+    //                     $q->where('dr_party', $p->dr_party_id)->orWhere('cr_party', $p->dr_party_id);
+    //                 })
+    //                 ->orderByDesc('srn')->first();
+
+    //             $lastCr = DB::table($transactionTable)
+    //                 ->where(function ($q) use ($p) {
+    //                     $q->where('dr_party', $p->cr_party_id)->orWhere('cr_party', $p->cr_party_id);
+    //                 })
+    //                 ->orderByDesc('srn')->first();
+
+    //             $lastDrBal = $lastDr ? ($lastDr->dr_party == $p->dr_party_id ? $lastDr->dr_party_balance : $lastDr->cr_party_balance) : 0;
+    //             $lastCrBal = $lastCr ? ($lastCr->cr_party == $p->cr_party_id ? $lastCr->cr_party_balance : $lastCr->dr_party_balance) : 0;
+
+    //             $row = [];
+    //             $row['srn'] = $p->srn;
+    //             $row['date'] = $p->pending_timest;
+    //             $row['user_name'] = $p->user_name;
+    //             $row['amount'] = $p->amount;
+    //             $row['note'] = $p->note;
+    //             $row['long_note'] = null;
+    //             $row['attachment'] = null;
+    //             $row['status_flag'] = 'pending';
+
+    //             if ($p->dr_party_id == $partyId) {
+    //                 $row['cr_party_balance'] = '-';
+    //                 $row['dr_party_balance'] = $p->amount;
+    //                 $row['cbalance'] = $lastDrBal - $p->amount;
+    //                 $row['party_name'] = $p->dr_party_name;
+    //                 $row['opp_party_name'] = $p->cr_party_name;
+    //             } else {
+    //                 $row['cr_party_balance'] = $p->amount;
+    //                 $row['dr_party_balance'] = '-';
+    //                 $row['cbalance'] = $lastCrBal + $p->amount;
+    //                 $row['party_name'] = $p->cr_party_name;
+    //                 $row['opp_party_name'] = $p->dr_party_name;
+    //             }
+    //             $pendingRows->push((object) $row);
+    //         }
+
+    //         $pendingMap = [];
+    //         foreach ($pendingRows as $p) {
+    //             $base = DB::table($transactionTable)
+    //                 ->where(function ($q) use ($p, $partyId) {
+    //                     $q->where('dr_party', $partyId)->orWhere('cr_party', $partyId);
+    //                 })
+    //                 ->orderByDesc('srn')
+    //                 ->first();
+    //             $pendingMap[$base->srn ?? 'no_base'][] = $p;
+    //         }
+
+    //         $final = collect();
+
+    //         // dd($final);
+    //         if (!empty($pendingMap['no_base'])) {
+    //             // foreach ($pendingMap['no_base'] as $p) $final->push($p);
+    //             $noBasePending = collect($pendingMap['no_base']);
+    //             $final = $noBasePending->merge($final); // merge on top instead of push
+    //         }
+    //         foreach ($confirmedRows as $record) {
+    //             if (!empty($pendingMap[$record->srn])) {
+    //                 foreach ($pendingMap[$record->srn] as $p) $final->push($p);
+    //             }
+    //             $final->push($record);
+    //         }
+
+    //         return Datatables::of($final)
+    //             ->filter(function ($instance) use ($req) {
+
+    //                 if ($req->has('search') && !empty($req->search['value'])) {
+
+    //                     $search = strtolower($req->search['value']);
+
+    //                     $instance->collection = $instance->collection->filter(function ($row) use ($search) {
+
+    //                         $r = (array)$row;
+
+    //                         return
+    //                             str_contains(strtolower((string)($r['srn'] ?? '')), $search) ||
+    //                             str_contains(strtolower((string)($r['user_name'] ?? '')), $search) ||
+    //                             str_contains(strtolower((string)($r['amount'] ?? '')), $search) ||
+    //                             str_contains(strtolower((string)($r['dr_party_balance'] ?? '')), $search) ||
+    //                             str_contains(strtolower((string)($r['cr_party_balance'] ?? '')), $search) ||
+    //                             str_contains(strtolower((string)($r['cbalance'] ?? '')), $search) ||
+    //                             str_contains(strtolower((string)($r['note'] ?? '')), $search);
+    //                     });
+    //                 }
+    //             })
+
+    //             ->addColumn('attachment', function ($row) use ($req) {
+    //                 if (!empty($row->attachment)) {
+    //                     $url = route('transaction.view.attachment', [
+    //                         'id'   => Crypt::encrypt($row->srn),
+    //                         'type' => $req->type,
+    //                     ]);
+    //                     return '<a href="' . $url . '" target="_blank" class="btn btn-success btn-sm">View</a>';
+    //                 }
+    //                 return '-';
+    //             })
+    //             ->addIndexColumn()
+    //             ->rawColumns(['attachment'])
+    //             ->make(true);
+    //     }
+    //     $data['req_type'] = $req->type;
+    //     $data['title'] = 'all_statement_list';
+    //     return view('Admin.Master.all_statement_list', $data);
+    // }
+
     public function all_statement_list(Request $req)
     {
         if ($req->ajax()) {
@@ -1979,7 +2190,6 @@ class MasterController extends Controller
                 ->where(function ($q) use ($partyId) {
                     $q->where('t.dr_party', $partyId)->orWhere('t.cr_party', $partyId);
                 })
-                // ->orderBy('t.srn', 'asc');
                 ->orderByDesc('t.srn');
 
             if (!empty($req->fromdate && $req->todate)) {
@@ -2018,6 +2228,21 @@ class MasterController extends Controller
                 $confirmedRows->push((object) $row);
             }
 
+            // Get last confirmed balance ONCE
+            $lastConfirmed = DB::table($transactionTable)
+                ->where(function ($q) use ($partyId) {
+                    $q->where('dr_party', $partyId)->orWhere('cr_party', $partyId);
+                })
+                ->orderByDesc('srn')
+                ->first();
+
+            $startingBalance = 0;
+            if ($lastConfirmed) {
+                $startingBalance = ($lastConfirmed->dr_party == $partyId)
+                    ? $lastConfirmed->dr_party_balance
+                    : $lastConfirmed->cr_party_balance;
+            }
+
             $pendingQuery = DB::table('pending_transactions as p')
                 ->join('users as u', 'u.id', '=', 'p.user_id')
                 ->join('party as pd', 'pd.srn', '=', 'p.dr_party')
@@ -2050,24 +2275,14 @@ class MasterController extends Controller
                     });
                 });
             }
+
             $pendingRows = collect();
-            $pendingRaw = $pendingQuery->orderByDesc('p.id')->get();
+            $pendingRaw = $pendingQuery->orderBy('p.id', 'asc')->get(); // ASC for sequential calculation
+
+            // Calculate balance sequentially
+            $runningBalance = $startingBalance;
+
             foreach ($pendingRaw as $p) {
-                $lastDr = DB::table($transactionTable)
-                    ->where(function ($q) use ($p) {
-                        $q->where('dr_party', $p->dr_party_id)->orWhere('cr_party', $p->dr_party_id);
-                    })
-                    ->orderByDesc('srn')->first();
-
-                $lastCr = DB::table($transactionTable)
-                    ->where(function ($q) use ($p) {
-                        $q->where('dr_party', $p->cr_party_id)->orWhere('cr_party', $p->cr_party_id);
-                    })
-                    ->orderByDesc('srn')->first();
-
-                $lastDrBal = $lastDr ? ($lastDr->dr_party == $p->dr_party_id ? $lastDr->dr_party_balance : $lastDr->cr_party_balance) : 0;
-                $lastCrBal = $lastCr ? ($lastCr->cr_party == $p->cr_party_id ? $lastCr->cr_party_balance : $lastCr->dr_party_balance) : 0;
-
                 $row = [];
                 $row['srn'] = $p->srn;
                 $row['date'] = $p->pending_timest;
@@ -2079,25 +2294,33 @@ class MasterController extends Controller
                 $row['status_flag'] = 'pending';
 
                 if ($p->dr_party_id == $partyId) {
+                    // Debit: subtract
+                    $runningBalance = $runningBalance - $p->amount;
                     $row['cr_party_balance'] = '-';
                     $row['dr_party_balance'] = $p->amount;
-                    $row['cbalance'] = $lastDrBal - $p->amount;
+                    $row['cbalance'] = $runningBalance;
                     $row['party_name'] = $p->dr_party_name;
                     $row['opp_party_name'] = $p->cr_party_name;
                 } else {
+                    // Credit: add
+                    $runningBalance = $runningBalance + $p->amount;
                     $row['cr_party_balance'] = $p->amount;
                     $row['dr_party_balance'] = '-';
-                    $row['cbalance'] = $lastCrBal + $p->amount;
+                    $row['cbalance'] = $runningBalance;
                     $row['party_name'] = $p->cr_party_name;
                     $row['opp_party_name'] = $p->dr_party_name;
                 }
+
                 $pendingRows->push((object) $row);
             }
+
+            // Reverse for display (newest first)
+            $pendingRows = $pendingRows->reverse();
 
             $pendingMap = [];
             foreach ($pendingRows as $p) {
                 $base = DB::table($transactionTable)
-                    ->where(function ($q) use ($p, $partyId) {
+                    ->where(function ($q) use ($partyId) {
                         $q->where('dr_party', $partyId)->orWhere('cr_party', $partyId);
                     })
                     ->orderByDesc('srn')
@@ -2106,13 +2329,11 @@ class MasterController extends Controller
             }
 
             $final = collect();
-
-            // dd($final);
             if (!empty($pendingMap['no_base'])) {
-                // foreach ($pendingMap['no_base'] as $p) $final->push($p);
                 $noBasePending = collect($pendingMap['no_base']);
-                $final = $noBasePending->merge($final); // merge on top instead of push
+                $final = $noBasePending->merge($final);
             }
+
             foreach ($confirmedRows as $record) {
                 if (!empty($pendingMap[$record->srn])) {
                     foreach ($pendingMap[$record->srn] as $p) $final->push($p);
@@ -2122,15 +2343,10 @@ class MasterController extends Controller
 
             return Datatables::of($final)
                 ->filter(function ($instance) use ($req) {
-
                     if ($req->has('search') && !empty($req->search['value'])) {
-
                         $search = strtolower($req->search['value']);
-
                         $instance->collection = $instance->collection->filter(function ($row) use ($search) {
-
                             $r = (array)$row;
-
                             return
                                 str_contains(strtolower((string)($r['srn'] ?? '')), $search) ||
                                 str_contains(strtolower((string)($r['user_name'] ?? '')), $search) ||
@@ -2142,7 +2358,6 @@ class MasterController extends Controller
                         });
                     }
                 })
-
                 ->addColumn('attachment', function ($row) use ($req) {
                     if (!empty($row->attachment)) {
                         $url = route('transaction.view.attachment', [
@@ -2157,10 +2372,12 @@ class MasterController extends Controller
                 ->rawColumns(['attachment'])
                 ->make(true);
         }
+
         $data['req_type'] = $req->type;
         $data['title'] = 'all_statement_list';
         return view('Admin.Master.all_statement_list', $data);
     }
+
 
     public function party_report(Request $request)
     {
@@ -3039,6 +3256,217 @@ class MasterController extends Controller
     }
 
 
+    // public function statement_list(Request $req)
+    // {
+    //     if ($req->ajax()) {
+    //         $transactionTable = "transaction_{$req->type}";
+    //         $partyId = $req->party;
+
+    //         $builder = DB::table("{$transactionTable} as t")
+    //             ->join('users as u', 'u.id', '=', 't.user_id')
+    //             ->join('party as pd', 'pd.srn', '=', 't.dr_party')
+    //             ->join('party as pc', 'pc.srn', '=', 't.cr_party')
+    //             ->select(
+    //                 't.srn',
+    //                 't.timest',
+    //                 'u.user_name',
+    //                 't.amount',
+    //                 't.note',
+    //                 't.long_note',
+    //                 't.attachment',
+    //                 't.dr_party_balance',
+    //                 't.cr_party_balance',
+    //                 't.dr_party',
+    //                 't.cr_party',
+    //                 'pd.party_name as dr_party_name',
+    //                 'pc.party_name as cr_party_name'
+    //             )
+    //             ->where(function ($q) use ($partyId) {
+    //                 $q->where('t.dr_party', $partyId)->orWhere('t.cr_party', $partyId);
+    //             })
+    //             // ->orderBy('t.srn', 'asc');
+    //             ->orderByDesc('t.srn');
+
+    //         if (!empty($req->fromdate && $req->todate)) {
+    //             $fromdate = Carbon::parse($req->fromdate);
+    //             $todate = Carbon::parse($req->todate);
+    //             $builder->whereDate('t.timest', '>=', $fromdate->format('Y-m-d'));
+    //             $builder->whereDate('t.timest', '<=', $todate->format('Y-m-d'));
+    //         }
+
+    //         $confirmedRows = collect();
+    //         foreach ($builder->get() as $data) {
+    //             $row = [];
+    //             $row['srn'] = $data->srn;
+    //             $row['user_name'] = $data->user_name;
+    //             $row['date'] = $data->timest;
+    //             $row['amount'] = $data->amount;
+    //             $row['note'] = $data->note;
+    //             $row['long_note'] = $data->long_note;
+    //             $row['attachment'] = $data->attachment;
+    //             $row['status_flag'] = 'confirmed';
+    //             if ($data->dr_party == $partyId) {
+    //                 $row['cr_party_balance'] = '-';
+    //                 $row['dr_party_balance'] = $data->amount;
+    //                 $row['cbalance'] = $data->dr_party_balance;
+    //                 $row['party_name'] = $data->dr_party_name;
+    //                 $row['opp_party_name'] = $data->cr_party_name;
+    //             } elseif ($data->cr_party == $partyId) {
+    //                 $row['cr_party_balance'] = $data->amount;
+    //                 $row['dr_party_balance'] = '-';
+    //                 $row['cbalance'] = $data->cr_party_balance;
+    //                 $row['party_name'] = $data->cr_party_name;
+    //                 $row['opp_party_name'] = $data->dr_party_name;
+    //             } else {
+    //                 $row['cbalance'] = 0;
+    //             }
+    //             $confirmedRows->push((object) $row);
+    //         }
+
+    //         $pendingQuery = DB::table('pending_transactions as p')
+    //             ->join('users as u', 'u.id', '=', 'p.user_id')
+    //             ->join('party as pd', 'pd.srn', '=', 'p.dr_party')
+    //             ->join('party as pc', 'pc.srn', '=', 'p.cr_party')
+    //             ->select(
+    //                 'p.id as srn',
+    //                 'u.user_name',
+    //                 'p.tr_amount as amount',
+    //                 'p.note',
+    //                 'p.dr_party as dr_party_id',
+    //                 'p.cr_party as cr_party_id',
+    //                 'pd.party_name as dr_party_name',
+    //                 'pc.party_name as cr_party_name',
+    //                 'p.timest as pending_timest'
+    //             )
+    //             ->where('p.status', 'pending')
+    //             // ->where('p.currency', strtoupper($req->type))
+    //             ->where(function ($q) use ($partyId) {
+    //                 $q->where('p.dr_party', $partyId)->orWhere('p.cr_party', $partyId);
+    //             });
+    //         if (!empty($req->type)) {
+    //             $currency = strtoupper($req->type);
+    //             $pendingQuery->where(function ($q) use ($currency) {
+    //                 $q->where(function ($sub) use ($currency) {
+    //                     $sub->whereNull('p.p_tran_id')
+    //                         ->whereRaw("SUBSTRING_INDEX(p.currency, '-', 1) = ?", [$currency]);
+    //                 })->orWhere(function ($sub) use ($currency) {
+    //                     $sub->whereNotNull('p.p_tran_id')
+    //                         ->whereRaw("SUBSTRING_INDEX(p.currency, '-', -1) = ?", [$currency]);
+    //                 });
+    //             });
+    //         }
+
+    //         $pendingRows = collect();
+    //         $pendingRaw = $pendingQuery->orderByDesc('p.id')->get();
+    //         foreach ($pendingRaw as $p) {
+    //             $lastDr = DB::table($transactionTable)
+    //                 ->where(function ($q) use ($p) {
+    //                     $q->where('dr_party', $p->dr_party_id)->orWhere('cr_party', $p->dr_party_id);
+    //                 })
+    //                 ->orderByDesc('srn')->first();
+
+    //             $lastCr = DB::table($transactionTable)
+    //                 ->where(function ($q) use ($p) {
+    //                     $q->where('dr_party', $p->cr_party_id)->orWhere('cr_party', $p->cr_party_id);
+    //                 })
+    //                 ->orderByDesc('srn')->first();
+
+    //             $lastDrBal = $lastDr ? ($lastDr->dr_party == $p->dr_party_id ? $lastDr->dr_party_balance : $lastDr->cr_party_balance) : 0;
+    //             $lastCrBal = $lastCr ? ($lastCr->cr_party == $p->cr_party_id ? $lastCr->cr_party_balance : $lastCr->dr_party_balance) : 0;
+
+    //             $row = [];
+    //             $row['srn'] = $p->srn;
+    //             $row['user_name'] = $p->user_name;
+    //             $row['date'] = $p->pending_timest;
+    //             $row['amount'] = $p->amount;
+    //             $row['note'] = $p->note;
+    //             $row['long_note'] = null;
+    //             $row['attachment'] = null;
+    //             $row['status_flag'] = 'pending';
+    //             // dd($row);
+    //             if ($p->dr_party_id == $partyId) {
+    //                 $row['cr_party_balance'] = '-';
+    //                 $row['dr_party_balance'] = $p->amount;
+    //                 $row['cbalance'] = $lastDrBal - $p->amount;
+    //                 $row['party_name'] = $p->dr_party_name;
+    //                 $row['opp_party_name'] = $p->cr_party_name;
+    //             } else {
+    //                 $row['cr_party_balance'] = $p->amount;
+    //                 $row['dr_party_balance'] = '-';
+    //                 $row['cbalance'] = $lastCrBal + $p->amount;
+    //                 $row['party_name'] = $p->cr_party_name;
+    //                 $row['opp_party_name'] = $p->dr_party_name;
+    //             }
+    //             $pendingRows->push((object) $row);
+    //         }
+
+    //         $pendingMap = [];
+    //         foreach ($pendingRows as $p) {
+    //             $base = DB::table($transactionTable)
+    //                 ->where(function ($q) use ($partyId) {
+    //                     $q->where('dr_party', $partyId)->orWhere('cr_party', $partyId);
+    //                 })
+    //                 ->orderByDesc('srn')
+    //                 ->first();
+    //             $pendingMap[$base->srn ?? 'no_base'][] = $p;
+    //         }
+
+    //         $final = collect();
+    //         if (!empty($pendingMap['no_base'])) {
+    //             // foreach ($pendingMap['no_base'] as $p) $final->push($p);
+    //             $noBasePending = collect($pendingMap['no_base']);
+    //             $final = $noBasePending->merge($final);
+    //         }
+
+    //         foreach ($confirmedRows as $record) {
+    //             if (!empty($pendingMap[$record->srn])) {
+    //                 foreach ($pendingMap[$record->srn] as $p) $final->push($p);
+    //             }
+    //             $final->push($record);
+    //         }
+
+    //         return Datatables::of($final)
+    //             ->filter(function ($instance) use ($req) {
+
+    //                 if ($req->has('search') && !empty($req->search['value'])) {
+
+    //                     $search = strtolower($req->search['value']);
+
+    //                     $instance->collection = $instance->collection->filter(function ($row) use ($search) {
+
+    //                         $r = (array)$row;
+
+    //                         return
+    //                             str_contains(strtolower((string)($r['srn'] ?? '')), $search) ||
+    //                             str_contains(strtolower((string)($r['user_name'] ?? '')), $search) ||
+    //                             str_contains(strtolower((string)($r['amount'] ?? '')), $search) ||
+    //                             str_contains(strtolower((string)($r['dr_party_balance'] ?? '')), $search) ||
+    //                             str_contains(strtolower((string)($r['cr_party_balance'] ?? '')), $search) ||
+    //                             str_contains(strtolower((string)($r['cbalance'] ?? '')), $search) ||
+    //                             str_contains(strtolower((string)($r['note'] ?? '')), $search);
+    //                     });
+    //                 }
+    //             })
+
+    //             ->addColumn('attachment', function ($row) use ($req) {
+    //                 if (!empty($row->attachment)) {
+    //                     $url = route('transaction.view.attachment', [
+    //                         'id'   => Crypt::encrypt($row->srn),
+    //                         'type' => $req->type,
+    //                     ]);
+    //                     return '<a href="' . $url . '" target="_blank" class="btn btn-success btn-sm">View</a>';
+    //                 }
+    //                 return '-';
+    //             })
+    //             ->addIndexColumn()
+    //             ->rawColumns(['attachment'])
+    //             ->make(true);
+    //     }
+    //     $data['req_type'] = $req->type;
+    //     $data['title'] = 'statement_list';
+    //     return view('Admin.Master.statement_list', $data);
+    // }
+
     public function statement_list(Request $req)
     {
         if ($req->ajax()) {
@@ -3067,7 +3495,6 @@ class MasterController extends Controller
                 ->where(function ($q) use ($partyId) {
                     $q->where('t.dr_party', $partyId)->orWhere('t.cr_party', $partyId);
                 })
-                // ->orderBy('t.srn', 'asc');
                 ->orderByDesc('t.srn');
 
             if (!empty($req->fromdate && $req->todate)) {
@@ -3106,6 +3533,21 @@ class MasterController extends Controller
                 $confirmedRows->push((object) $row);
             }
 
+            // Get last confirmed balance ONCE
+            $lastConfirmed = DB::table($transactionTable)
+                ->where(function ($q) use ($partyId) {
+                    $q->where('dr_party', $partyId)->orWhere('cr_party', $partyId);
+                })
+                ->orderByDesc('srn')
+                ->first();
+
+            $startingBalance = 0;
+            if ($lastConfirmed) {
+                $startingBalance = ($lastConfirmed->dr_party == $partyId)
+                    ? $lastConfirmed->dr_party_balance
+                    : $lastConfirmed->cr_party_balance;
+            }
+
             $pendingQuery = DB::table('pending_transactions as p')
                 ->join('users as u', 'u.id', '=', 'p.user_id')
                 ->join('party as pd', 'pd.srn', '=', 'p.dr_party')
@@ -3122,10 +3564,10 @@ class MasterController extends Controller
                     'p.timest as pending_timest'
                 )
                 ->where('p.status', 'pending')
-                // ->where('p.currency', strtoupper($req->type))
                 ->where(function ($q) use ($partyId) {
                     $q->where('p.dr_party', $partyId)->orWhere('p.cr_party', $partyId);
                 });
+
             if (!empty($req->type)) {
                 $currency = strtoupper($req->type);
                 $pendingQuery->where(function ($q) use ($currency) {
@@ -3140,23 +3582,12 @@ class MasterController extends Controller
             }
 
             $pendingRows = collect();
-            $pendingRaw = $pendingQuery->orderByDesc('p.id')->get();
+            $pendingRaw = $pendingQuery->orderBy('p.id', 'asc')->get(); // ASC for sequential calculation
+
+            // Calculate balance sequentially
+            $runningBalance = $startingBalance;
+
             foreach ($pendingRaw as $p) {
-                $lastDr = DB::table($transactionTable)
-                    ->where(function ($q) use ($p) {
-                        $q->where('dr_party', $p->dr_party_id)->orWhere('cr_party', $p->dr_party_id);
-                    })
-                    ->orderByDesc('srn')->first();
-
-                $lastCr = DB::table($transactionTable)
-                    ->where(function ($q) use ($p) {
-                        $q->where('dr_party', $p->cr_party_id)->orWhere('cr_party', $p->cr_party_id);
-                    })
-                    ->orderByDesc('srn')->first();
-
-                $lastDrBal = $lastDr ? ($lastDr->dr_party == $p->dr_party_id ? $lastDr->dr_party_balance : $lastDr->cr_party_balance) : 0;
-                $lastCrBal = $lastCr ? ($lastCr->cr_party == $p->cr_party_id ? $lastCr->cr_party_balance : $lastCr->dr_party_balance) : 0;
-
                 $row = [];
                 $row['srn'] = $p->srn;
                 $row['user_name'] = $p->user_name;
@@ -3166,22 +3597,30 @@ class MasterController extends Controller
                 $row['long_note'] = null;
                 $row['attachment'] = null;
                 $row['status_flag'] = 'pending';
-                // dd($row);
+
                 if ($p->dr_party_id == $partyId) {
+                    // Debit: subtract
+                    $runningBalance = $runningBalance - $p->amount;
                     $row['cr_party_balance'] = '-';
                     $row['dr_party_balance'] = $p->amount;
-                    $row['cbalance'] = $lastDrBal - $p->amount;
+                    $row['cbalance'] = $runningBalance;
                     $row['party_name'] = $p->dr_party_name;
                     $row['opp_party_name'] = $p->cr_party_name;
                 } else {
+                    // Credit: add
+                    $runningBalance = $runningBalance + $p->amount;
                     $row['cr_party_balance'] = $p->amount;
                     $row['dr_party_balance'] = '-';
-                    $row['cbalance'] = $lastCrBal + $p->amount;
+                    $row['cbalance'] = $runningBalance;
                     $row['party_name'] = $p->cr_party_name;
                     $row['opp_party_name'] = $p->dr_party_name;
                 }
+
                 $pendingRows->push((object) $row);
             }
+
+            // Reverse for display (newest first)
+            $pendingRows = $pendingRows->reverse();
 
             $pendingMap = [];
             foreach ($pendingRows as $p) {
@@ -3196,7 +3635,6 @@ class MasterController extends Controller
 
             $final = collect();
             if (!empty($pendingMap['no_base'])) {
-                // foreach ($pendingMap['no_base'] as $p) $final->push($p);
                 $noBasePending = collect($pendingMap['no_base']);
                 $final = $noBasePending->merge($final);
             }
@@ -3210,15 +3648,10 @@ class MasterController extends Controller
 
             return Datatables::of($final)
                 ->filter(function ($instance) use ($req) {
-
                     if ($req->has('search') && !empty($req->search['value'])) {
-
                         $search = strtolower($req->search['value']);
-
                         $instance->collection = $instance->collection->filter(function ($row) use ($search) {
-
                             $r = (array)$row;
-
                             return
                                 str_contains(strtolower((string)($r['srn'] ?? '')), $search) ||
                                 str_contains(strtolower((string)($r['user_name'] ?? '')), $search) ||
@@ -3230,7 +3663,6 @@ class MasterController extends Controller
                         });
                     }
                 })
-
                 ->addColumn('attachment', function ($row) use ($req) {
                     if (!empty($row->attachment)) {
                         $url = route('transaction.view.attachment', [
@@ -3245,10 +3677,12 @@ class MasterController extends Controller
                 ->rawColumns(['attachment'])
                 ->make(true);
         }
+
         $data['req_type'] = $req->type;
         $data['title'] = 'statement_list';
         return view('Admin.Master.statement_list', $data);
     }
+
 
     public function all_statementPdf(Request $req)
     {
@@ -10427,8 +10861,38 @@ class MasterController extends Controller
                         . $currency .
                         '</span>';
                 })
+                // ->addColumn('status_action', function ($row) use ($status, $user) {
+                //     if ($status !== 'pending') return ''; // hide dropdown for reject/success
+
+                //     if (!empty($row->p_tran_id)) {
+                //         return '';
+                //     }
+
+                //     if ($row->user_id !== $user->id && $user->type != 1) {
+                //         return '-';
+                //     }
+
+                //     // Build dropdown options
+                //     $options = '
+                //     <option value="pending" ' . ($row->status == 'pending' ? 'selected' : '') . '>Pending</option>';
+
+                //     // Only show "Success" if user_type == 1
+                //     if ($row->type == 1 || $user->type == 1) {
+                //         $options .= '<option value="success">Success</option>';
+                //     }
+
+                //     $options .= '<option value="reject">Reject</option>';
+
+                //     // Return final dropdown HTML
+                //     return '
+                //     <select class="form-control form-control-sm status-dropdown"
+                //         data-currency="' . $row->currency . '"
+                //         data-srn="' . $row->srn . '">
+                //         ' . $options . '
+                //     </select>';
+                // })
                 ->addColumn('status_action', function ($row) use ($status, $user) {
-                    if ($status !== 'pending') return ''; // hide dropdown for reject/success
+                    if ($status !== 'pending') return ''; // hide buttons for reject/success
 
                     if (!empty($row->p_tran_id)) {
                         return '';
@@ -10438,25 +10902,32 @@ class MasterController extends Controller
                         return '-';
                     }
 
-                    // Build dropdown options
-                    $options = '
-                    <option value="pending" ' . ($row->status == 'pending' ? 'selected' : '') . '>Pending</option>';
+                    // Build action buttons
+                    $buttons = '';
 
-                    // Only show "Success" if user_type == 1
+                    // Only show "Approve" button if user_type == 1
                     if ($row->type == 1 || $user->type == 1) {
-                        $options .= '<option value="success">Success</option>';
+                        $buttons .= '<button class="btn btn-success btn-sm status-btn me-1" 
+                        data-currency="' . $row->currency . '" 
+                        data-srn="' . $row->srn . '" 
+                        data-status="success" 
+                        title="Approve">
+                        <i class="fas fa-check"></i>
+                    </button>';
                     }
 
-                    $options .= '<option value="reject">Reject</option>';
+                    // Reject button (always show)
+                    $buttons .= '<button class="btn btn-danger btn-sm status-btn ml-1" 
+                    data-currency="' . $row->currency . '" 
+                    data-srn="' . $row->srn . '" 
+                    data-status="reject" 
+                    title="Reject">
+                    <i class="fas fa-times"></i>
+                </button>';
 
-                    // Return final dropdown HTML
-                    return '
-                    <select class="form-control form-control-sm status-dropdown"
-                        data-currency="' . $row->currency . '"
-                        data-srn="' . $row->srn . '">
-                        ' . $options . '
-                    </select>';
+                    return $buttons;
                 })
+
 
                 ->addColumn('rowClass', function ($row) use ($referencedIds) {
                     // Only mark the parent row (referenced by any p_tran_id)
