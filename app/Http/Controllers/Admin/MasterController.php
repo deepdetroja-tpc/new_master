@@ -5026,311 +5026,315 @@ class MasterController extends Controller
     public function handleWebhookNormalMode($request, $bot_id)
     {
         // if (!filter_var(env('TELEGRAM_ENABLED', false), FILTER_VALIDATE_BOOLEAN)) {
-            if (!filter_var(config('services.messaging.telegram.enabled'), FILTER_VALIDATE_BOOLEAN)) {
-                \Log::info("Telegram is disabled");
-                return response()->json(['status' => 'telegram is disabled'], 200);
+        if (!filter_var(config('services.messaging.telegram.enabled'), FILTER_VALIDATE_BOOLEAN)) {
+            \Log::info("Telegram is disabled");
+            return response()->json(['status' => 'telegram is disabled'], 200);
+        }
+        $data = $request->all();
+        \Log::info("webhook data in telegram & normal called");
+        \Log::info($data);
+
+        $fullRequest = [
+            'headers' => $request->headers->all(),
+            'ip' => $request->ip(),
+            'method' => $request->method(),
+            'url' => $request->fullUrl(),
+            'body' => $request->all(),
+        ];
+
+        $receivedToken = $request->header('X-Telegram-Bot-Api-Secret-Token');
+        $expectedToken = config('services.messaging.telegram.token');
+
+        if ($receivedToken !== $expectedToken) {
+            return response()->json(['error' => 'Unauthorized'], 200);
+        }
+
+        $incomingIP = $request->ip();
+
+        if (!$this->isTelegramIP($incomingIP)) {
+            \Log::warning('Unauthorized webhook attempt', ['ip' => $incomingIP]);
+            return response()->json(['error' => 'Unauthorized'], 200);
+        }
+
+        $messageData = $data['message'] ?? $data['business_message'] ?? $data['callback_query'] ?? null;
+
+        if (!$messageData) {
+            // \Log::warning('No message or business_message found in webhook');
+            return;
+        }
+
+        $chatId = $messageData['chat']['id'] ?? null;
+        $fromId = $messageData['from']['id'] ?? null;
+        $message = $messageData['text'] ?? null;
+        $groupName = $messageData['chat']['title'] ?? 'private';
+        $replyNote = $messageData['reply_to_message']['text'] ?? null;
+
+        $groupId = $groupName !== 'private' ? $chatId : null;
+        $duplicateKey = 'telegram_duplicate_' . md5($chatId . '_' . $groupId . '_' . strtolower($message));
+
+        $isFirstBotToRespond = Cache::add($duplicateKey, true, 5);
+
+        try {
+            \Log::info('reached');
+            $this->dispatchAsync(fn() => $this->storeWebhookData($data, 'telegram', $bot_id), 'storeWebhookData');
+
+            if (!$isFirstBotToRespond) {
+                // \Log::info("Duplicate Telegram message detected - not responding again.");
+                return response()->json(['status' => 'skipped_duplicate_response'], 200);
             }
-            $data = $request->all();
-            \Log::info("webhook data in telegram & normal called");
-            \Log::info($data);
 
-            $fullRequest = [
-                'headers' => $request->headers->all(),
-                'ip' => $request->ip(),
-                'method' => $request->method(),
-                'url' => $request->fullUrl(),
-                'body' => $request->all(),
-            ];
-
-            $receivedToken = $request->header('X-Telegram-Bot-Api-Secret-Token');
-            $expectedToken = config('services.messaging.telegram.token');
-
-            if ($receivedToken !== $expectedToken) {
-                return response()->json(['error' => 'Unauthorized'], 200);
+            $user = DB::table('users')->where('telegram_user_id', $fromId)->first();
+            if (!$user) {
+                \Log::info("Unauthorized user catched: $fromId. Skipping processing.");
+                return response()->json(['status' => 'Unauthorized user catched'], 200);
             }
 
-            $incomingIP = $request->ip();
+            if (isset($data['callback_query'])) {
+                $callbackData = $data['callback_query']['data'];
+                $callbackChatId = $data['callback_query']['message']['chat']['id'];
 
-            if (!$this->isTelegramIP($incomingIP)) {
-                \Log::warning('Unauthorized webhook attempt', ['ip' => $incomingIP]);
-                return response()->json(['error' => 'Unauthorized'], 200);
-            }
-
-            $messageData = $data['message'] ?? $data['business_message'] ?? $data['callback_query'] ?? null;
-
-            if (!$messageData) {
-                // \Log::warning('No message or business_message found in webhook');
-                return;
-            }
-
-            $chatId = $messageData['chat']['id'] ?? null;
-            $fromId = $messageData['from']['id'] ?? null;
-            $message = $messageData['text'] ?? null;
-            $groupName = $messageData['chat']['title'] ?? 'private';
-
-            $groupId = $groupName !== 'private' ? $chatId : null;
-            $duplicateKey = 'telegram_duplicate_' . md5($chatId . '_' . $groupId . '_' . strtolower($message));
-
-            $isFirstBotToRespond = Cache::add($duplicateKey, true, 5);
-
-            try {
-                \Log::info('reached');
-                $this->dispatchAsync(fn() => $this->storeWebhookData($data, 'telegram', $bot_id), 'storeWebhookData');
-
-                if (!$isFirstBotToRespond) {
-                    // \Log::info("Duplicate Telegram message detected - not responding again.");
-                    return response()->json(['status' => 'skipped_duplicate_response'], 200);
-                }
-
-                $user = DB::table('users')->where('telegram_user_id', $fromId)->first();
-                if (!$user) {
-                    \Log::info("Unauthorized user catched: $fromId. Skipping processing.");
-                    return response()->json(['status' => 'Unauthorized user catched'], 200);
-                }
-
-                if (isset($data['callback_query'])) {
-                    $callbackData = $data['callback_query']['data'];
-                    $callbackChatId = $data['callback_query']['message']['chat']['id'];
-
-                    if (str_starts_with($callbackData, "group_page:")) {
-                        $parts = explode(':', $callbackData);
-                        $newPage = (int) $parts[1];
-                        $groupId = $parts[2] ?? '';
-                        $botId = $parts[3] ?? null;
-
-                        $this->dispatchAsync(
-                            fn() => $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $botId),
-                            'getInfoByGroupSRN'
-                        );
-                    } elseif (str_starts_with($callbackData, "page:")) {
-                        $parts = explode(':', $callbackData);
-                        $newPage = (int) $parts[1];
-                        $param = $parts[2] ?? '';
-                        $botId = $parts[3] ?? null;
-
-                        $this->dispatchAsync(
-                            fn() => $this->getInfoByName($param, $callbackChatId, $newPage, $botId),
-                            'getInfoByName'
-                        );
-                    }
-                    return response()->json(['status' => 'callback handled'], 200);
-                }
-
-                if (str_starts_with(strtolower($message), 'find')) {
-                    $parts = array_map('trim', explode(',', $message));
-                    if (count($parts) != 2 || strlen($parts[1]) < 2) {
-                        \Log::info("fromId");
-                        \Log::info($fromId);
-                        \Log::info($chatId);
-                        \Log::info("fromId");
-                        if ($fromId == $chatId) {
-                            $this->dispatchAsync(fn() => $this->getInfoByName(null, $chatId, 1, $bot_id), 'sendMissingNameError');
-                        }
-                    } else {
-                        $name = $parts[1];
-                        $this->dispatchAsync(fn() => $this->getInfoByName($name, $chatId, 1, $bot_id), 'getInfoByName');
-                    }
-                    return response()->json(['status' => 'party data sent'], 200);
-                }
-
-                if (str_starts_with(strtolower($message), 'setcid')) {
-                    $parts = array_map('trim', explode(',', $message));
-
-                    if (count($parts) < 2 || count($parts) > 3 || !is_numeric($parts[1])) {
-                        if ($fromId == $chatId) {
-                            $errorMsg = "Invalid format. Use: setcid,ACCOUNT_NUMBER\nExample: setcid,101";
-                            $this->sendMessageToTelegram(
-                                $chatId,
-                                $this->escapeMarkdown($errorMsg),
-                                null,
-                                $bot_id
-                            );
-                        }
-                        return response()->json(['status' => 'invalid_format'], 200);
-                    }
-
-                    $accountNumber = $parts[1];
-                    $partyChatId  =  $chatId;
-
-                    $this->dispatchAsync(fn() => $this->linkPartyChatId($accountNumber, $partyChatId, $chatId, $bot_id), 'linkPartyChatId');
-                    return response()->json(['status' => 'processing_set_command'], 200);
-                }
-
-
-                if (str_starts_with(strtolower($message), 'setemail')) {
-                    $parts = array_map('trim', explode(',', $message));
-
-                    if (count($parts) != 3 || !is_numeric($parts[1]) || !filter_var($parts[2], FILTER_VALIDATE_EMAIL)) {
-                        if ($fromId == $chatId) {
-                            $errorMsg = "Invalid format. Use: setemail,ACCOUNT_NUMBER,EMAIL\nExample: setemail,101,test@example.com";
-                            $this->sendMessageToTelegram(
-                                $chatId,
-                                $this->escapeMarkdown($errorMsg),
-                                null,
-                                $bot_id
-                            );
-                        }
-                        return response()->json(['status' => 'invalid_format'], 200);
-                    }
-
-                    $accountNumber = $parts[1];
-                    $partyEmail    = $parts[2];
+                if (str_starts_with($callbackData, "group_page:")) {
+                    $parts = explode(':', $callbackData);
+                    $newPage = (int) $parts[1];
+                    $groupId = $parts[2] ?? '';
+                    $botId = $parts[3] ?? null;
 
                     $this->dispatchAsync(
-                        fn() => $this->linkPartyEmail($accountNumber, $partyEmail, $chatId, $bot_id),
-                        'linkPartyEmail'
+                        fn() => $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $botId),
+                        'getInfoByGroupSRN'
                     );
-
-                    return response()->json(['status' => 'processing_setemail_command'], 200);
-                }
-
-                if (str_starts_with(strtolower($message), 'setwp')) {
-                    $parts = array_map('trim', explode(',', $message));
-
-                    if (count($parts) != 3 || !is_numeric($parts[1]) || !preg_match('/^\+?[0-9]{8,15}$/', $parts[2])) {
-                        if ($fromId == $chatId) {
-                            $errorMsg = "Invalid format. Use: setwp,ACCOUNT_NUMBER,WHATSAPP_NO\nExample: setwp,101,+919876543210";
-
-                            $this->sendMessageToTelegram(
-                                $chatId,
-                                $this->escapeMarkdown($errorMsg),
-                                null,
-                                $bot_id
-                            );
-                        }
-                        return response()->json(['status' => 'invalid_format'], 200);
-                    }
-
-                    $accountNumber = $parts[1];
-                    $partyWpNo     = $parts[2];
+                } elseif (str_starts_with($callbackData, "page:")) {
+                    $parts = explode(':', $callbackData);
+                    $newPage = (int) $parts[1];
+                    $param = $parts[2] ?? '';
+                    $botId = $parts[3] ?? null;
 
                     $this->dispatchAsync(
-                        fn() => $this->linkPartyWhatsapp($accountNumber, $partyWpNo, $chatId, $bot_id),
-                        'linkPartyWhatsapp'
+                        fn() => $this->getInfoByName($param, $callbackChatId, $newPage, $botId),
+                        'getInfoByName'
                     );
+                }
+                return response()->json(['status' => 'callback handled'], 200);
+            }
 
-                    return response()->json(['status' => 'processing_setwp_command'], 200);
+            if (str_starts_with(strtolower($message), 'find')) {
+                $parts = array_map('trim', explode(',', $message));
+                if (count($parts) != 2 || strlen($parts[1]) < 2) {
+                    \Log::info("fromId");
+                    \Log::info($fromId);
+                    \Log::info($chatId);
+                    \Log::info("fromId");
+                    if ($fromId == $chatId) {
+                        $this->dispatchAsync(fn() => $this->getInfoByName(null, $chatId, 1, $bot_id), 'sendMissingNameError');
+                    }
+                } else {
+                    $name = $parts[1];
+                    $this->dispatchAsync(fn() => $this->getInfoByName($name, $chatId, 1, $bot_id), 'getInfoByName');
+                }
+                return response()->json(['status' => 'party data sent'], 200);
+            }
+
+            if (str_starts_with(strtolower($message), 'setcid')) {
+                $parts = array_map('trim', explode(',', $message));
+
+                if (count($parts) < 2 || count($parts) > 3 || !is_numeric($parts[1])) {
+                    if ($fromId == $chatId) {
+                        $errorMsg = "Invalid format. Use: setcid,ACCOUNT_NUMBER\nExample: setcid,101";
+                        $this->sendMessageToTelegram(
+                            $chatId,
+                            $this->escapeMarkdown($errorMsg),
+                            null,
+                            $bot_id
+                        );
+                    }
+                    return response()->json(['status' => 'invalid_format'], 200);
                 }
 
+                $accountNumber = $parts[1];
+                $partyChatId  =  $chatId;
 
-                if (str_starts_with(strtolower($message), 'gbal')) {
-                    $parts = array_map('trim', explode(',', $message));
+                $this->dispatchAsync(fn() => $this->linkPartyChatId($accountNumber, $partyChatId, $chatId, $bot_id), 'linkPartyChatId');
+                return response()->json(['status' => 'processing_set_command'], 200);
+            }
 
-                    if (count($parts) != 2 || empty($parts[1])) {
-                        if ($fromId == $chatId) {
-                            $this->dispatchAsync(fn() => $this->getInfoByGroupSRN(null, $chatId, 1, $bot_id), 'sendMissingNameError');
-                        }
-                    } else {
-                        $name = $parts[1];
-                        $this->dispatchAsync(fn() => $this->getInfoByGroupSRN($name, $chatId, 1, $bot_id), 'getInfoByGroupSRN');
+            if (str_starts_with(strtolower($message), 'setemail')) {
+                $parts = array_map('trim', explode(',', $message));
+
+                if (count($parts) != 3 || !is_numeric($parts[1]) || !filter_var($parts[2], FILTER_VALIDATE_EMAIL)) {
+                    if ($fromId == $chatId) {
+                        $errorMsg = "Invalid format. Use: setemail,ACCOUNT_NUMBER,EMAIL\nExample: setemail,101,test@example.com";
+                        $this->sendMessageToTelegram(
+                            $chatId,
+                            $this->escapeMarkdown($errorMsg),
+                            null,
+                            $bot_id
+                        );
                     }
-
-                    return response()->json(['status' => 'group data sent'], 200);
+                    return response()->json(['status' => 'invalid_format'], 200);
                 }
 
-                if (preg_match('/^(bal(ance)?)$/i', explode(',', trim($message))[0])) {
-                    $parts = array_map('trim', explode(',', $message));
-                    if (count($parts) != 2 || !is_numeric($parts[1])) {
-                        if ($fromId == $chatId) {
-                            $this->dispatchAsync(fn() => $this->getBalanceByChatId($chatId, null, $bot_id), 'getBalanceByChatId');
-                        }
-                    } else {
-                        $accNo = $parts[1];
-                        $this->dispatchAsync(fn() => $this->getBalanceByChatId($chatId, $accNo, $bot_id), 'getBalanceByChatId');
+                $accountNumber = $parts[1];
+                $partyEmail    = $parts[2];
+
+                $this->dispatchAsync(
+                    fn() => $this->linkPartyEmail($accountNumber, $partyEmail, $chatId, $bot_id),
+                    'linkPartyEmail'
+                );
+
+                return response()->json(['status' => 'processing_setemail_command'], 200);
+            }
+
+            if (str_starts_with(strtolower($message), 'setwp')) {
+                $parts = array_map('trim', explode(',', $message));
+
+                if (count($parts) != 3 || !is_numeric($parts[1]) || !preg_match('/^\+?[0-9]{8,15}$/', $parts[2])) {
+                    if ($fromId == $chatId) {
+                        $errorMsg = "Invalid format. Use: setwp,ACCOUNT_NUMBER,WHATSAPP_NO\nExample: setwp,101,+919876543210";
+
+                        $this->sendMessageToTelegram(
+                            $chatId,
+                            $this->escapeMarkdown($errorMsg),
+                            null,
+                            $bot_id
+                        );
                     }
-                    return response()->json(['status' => 'balance_for_account_sent'], 200);
+                    return response()->json(['status' => 'invalid_format'], 200);
                 }
 
-                $supportedCurrencies = ['USD', 'AED', 'INR', 'GBP', 'EUR', 'CNY', 'HKD'];
-                $message = trim($message);
+                $accountNumber = $parts[1];
+                $partyWpNo     = $parts[2];
 
-                if (str_starts_with(strtolower($message), 'txn')) {
-                    $parts = array_map('trim', explode(',', $message));
-                    $currency = null;
-                    $partyAccNo = null;
-                    $error = null;
+                $this->dispatchAsync(
+                    fn() => $this->linkPartyWhatsapp($accountNumber, $partyWpNo, $chatId, $bot_id),
+                    'linkPartyWhatsapp'
+                );
 
-                    if (count($parts) !== 2 || !preg_match('/^txn([A-Za-z]{3})$/i', $parts[0]) || !is_numeric($parts[1])) {
-                        $error = "Invalid format.\nUse: txninr,123456 (currency code and account number required, comma-separated)";
-                    } else {
-                        $currency = strtoupper(substr($parts[0], 3));
-                        $partyAccNo = $parts[1];
+                return response()->json(['status' => 'processing_setwp_command'], 200);
+            }
 
-                        if (!in_array($currency, $supportedCurrencies)) {
-                            $error = "Unsupported currency: {$currency}. Supported: " . implode(', ', $supportedCurrencies);
-                        }
+            if (str_starts_with(strtolower($message), 'gbal')) {
+                $parts = array_map('trim', explode(',', $message));
+
+                if (count($parts) != 2 || empty($parts[1])) {
+                    if ($fromId == $chatId) {
+                        $this->dispatchAsync(fn() => $this->getInfoByGroupSRN(null, $chatId, 1, $bot_id), 'sendMissingNameError');
                     }
+                } else {
+                    $name = $parts[1];
+                    $this->dispatchAsync(fn() => $this->getInfoByGroupSRN($name, $chatId, 1, $bot_id), 'getInfoByGroupSRN');
+                }
 
-                    if ($error) {
-                        if ($fromId === $chatId) {
-                            $this->dispatchAsync(
-                                fn() =>
-                                $this->getAcTxnData(null, null, $chatId, $fromId, [], 'telegram', $fromId, $error, null, null, null, $bot_id),
-                                'getAcTxnData'
-                            );
-                        } else {
-                            \Log::info("Error exists, but not sending because fromId !== chatId");
-                        }
-                    } else {
+                return response()->json(['status' => 'group data sent'], 200);
+            }
+
+            if (preg_match('/^(bal(ance)?)$/i', explode(',', trim($message))[0])) {
+                $parts = array_map('trim', explode(',', $message));
+                if (count($parts) != 2 || !is_numeric($parts[1])) {
+                    if ($fromId == $chatId) {
+                        $this->dispatchAsync(fn() => $this->getBalanceByChatId($chatId, null, $bot_id), 'getBalanceByChatId');
+                    }
+                } else {
+                    $accNo = $parts[1];
+                    $this->dispatchAsync(fn() => $this->getBalanceByChatId($chatId, $accNo, $bot_id), 'getBalanceByChatId');
+                }
+                return response()->json(['status' => 'balance_for_account_sent'], 200);
+            }
+
+            $supportedCurrencies = ['USD', 'AED', 'INR', 'GBP', 'EUR', 'CNY', 'HKD'];
+            $message = trim($message);
+
+            if (str_starts_with(strtolower($message), 'txn')) {
+                $parts = array_map('trim', explode(',', $message));
+                $currency = null;
+                $partyAccNo = null;
+                $error = null;
+
+                if (count($parts) !== 2 || !preg_match('/^txn([A-Za-z]{3})$/i', $parts[0]) || !is_numeric($parts[1])) {
+                    $error = "Invalid format.\nUse: txninr,123456 (currency code and account number required, comma-separated)";
+                } else {
+                    $currency = strtoupper(substr($parts[0], 3));
+                    $partyAccNo = $parts[1];
+
+                    if (!in_array($currency, $supportedCurrencies)) {
+                        $error = "Unsupported currency: {$currency}. Supported: " . implode(', ', $supportedCurrencies);
+                    }
+                }
+
+                if ($error) {
+                    if ($fromId === $chatId) {
                         $this->dispatchAsync(
                             fn() =>
-                            $this->getAcTxnData($currency, $partyAccNo, $chatId, $fromId, [], 'telegram', $fromId, null, null, null, null, $bot_id),
+                            $this->getAcTxnData(null, null, $chatId, $fromId, [], 'telegram', $fromId, $error, null, null, null, $bot_id),
                             'getAcTxnData'
                         );
+                    } else {
+                        \Log::info("Error exists, but not sending because fromId !== chatId");
                     }
-
-                    return response()->json(['status' => $error ? 'error_handled' : 'txn_data_sent'], 200);
-                }
-
-                if (str_contains($message, ',')) {
-                    $parts5 = array_map('trim', explode(',', $message));
-                    if (count($parts5) !== 5 || in_array('', $parts5, true)) {
-                        if ($fromId == $chatId) {
-                            $missingParts = [
-                                "Invalid format.\nUse exactly: INR(currency),101(debit),103(credit),1000(amount),Hello(note)"
-                            ];
-                            $this->dispatchAsync(
-                                fn() => $this->processWebhookData($data, $missingParts, $bot_id),
-                                'processWebhookDataErrorHandling'
-                            );
-                            return response()->json(['status' => 'invalid_5_parts'], 200);
-                        }
-                    }
-
-                    $currency = strtoupper($parts5[0]);
-                    if (!preg_match('/^[A-Z]{3}$/', $currency)) {
-                        return response()->json(['status' => 'ignored_non_currency'], 200);
-                    }
-
-                    if (!in_array($currency, $supportedCurrencies, true)) {
-                        $errorMessage = "Unsupported currency '$currency'. Supported: " . implode(', ', $supportedCurrencies);
-                        $this->dispatchAsync(
-                            fn() => $this->processWebhookData($data, [$errorMessage], $bot_id),
-                            'processWebhookDataErrorHandling'
-                        );
-                        return response()->json(['status' => 'invalid_currency'], 200);
-                    }
-
-                    $message = implode(',', array_map('strtolower', $parts5));
-
-                    if (isset($data['message'])) {
-                        $data['message']['text'] = $message;
-                    } elseif (isset($data['business_message'])) {
-                        $data['business_message']['text'] = $message;
-                    }
-
+                } else {
                     $this->dispatchAsync(
-                        fn() => $this->processWebhookData($data, [], $bot_id),
-                        'processWebhookData'
+                        fn() =>
+                        $this->getAcTxnData($currency, $partyAccNo, $chatId, $fromId, [], 'telegram', $fromId, null, null, null, null, $bot_id),
+                        'getAcTxnData'
                     );
-
-                    return response()->json(['status' => 'processed'], 200);
                 }
-            } catch (\Throwable $e) {
-                \Log::error('Exception in handleWebhook:', ['message' => $e->getMessage()]);
+
+                return response()->json(['status' => $error ? 'error_handled' : 'txn_data_sent'], 200);
             }
 
-            return response()->json(['status' => 'success'], 200);
+            if (str_contains($message, ',')) {
+                $parts5 = array_map('trim', explode(',', $message));
+
+                if (count($parts5) === 4 && !empty($replyNote)) {
+                    $parts5[] = trim($replyNote);
+                }
+                
+                if (count($parts5) !== 5 || in_array('', $parts5, true)) {
+                    if ($fromId == $chatId) {
+                        $missingParts = [
+                            "Invalid format.\nUse exactly: INR(currency),101(debit),103(credit),1000(amount),Hello(note)"
+                        ];
+                        $this->dispatchAsync(
+                            fn() => $this->processWebhookData($data, $missingParts, $bot_id),
+                            'processWebhookDataErrorHandling'
+                        );
+                        return response()->json(['status' => 'invalid_5_parts'], 200);
+                    }
+                }
+
+                $currency = strtoupper($parts5[0]);
+                if (!preg_match('/^[A-Z]{3}$/', $currency)) {
+                    return response()->json(['status' => 'ignored_non_currency'], 200);
+                }
+
+                if (!in_array($currency, $supportedCurrencies, true)) {
+                    $errorMessage = "Unsupported currency '$currency'. Supported: " . implode(', ', $supportedCurrencies);
+                    $this->dispatchAsync(
+                        fn() => $this->processWebhookData($data, [$errorMessage], $bot_id),
+                        'processWebhookDataErrorHandling'
+                    );
+                    return response()->json(['status' => 'invalid_currency'], 200);
+                }
+
+                $message = implode(',', array_map('strtolower', $parts5));
+
+                if (isset($data['message'])) {
+                    $data['message']['text'] = $message;
+                } elseif (isset($data['business_message'])) {
+                    $data['business_message']['text'] = $message;
+                }
+
+                $this->dispatchAsync(
+                    fn() => $this->processWebhookData($data, [], $bot_id),
+                    'processWebhookData'
+                );
+
+                return response()->json(['status' => 'processed'], 200);
+            }
+        } catch (\Throwable $e) {
+            \Log::error('Exception in handleWebhook:', ['message' => $e->getMessage()]);
+        }
+
+        return response()->json(['status' => 'success'], 200);
         // }
     }
 
