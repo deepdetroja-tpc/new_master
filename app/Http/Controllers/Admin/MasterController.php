@@ -5157,6 +5157,7 @@ class MasterController extends Controller
                 return response()->json(['status' => 'processing_set_command'], 200);
             }
 
+
             if (str_starts_with(strtolower($message), 'setemail')) {
                 $parts = array_map('trim', explode(',', $message));
 
@@ -5211,6 +5212,7 @@ class MasterController extends Controller
 
                 return response()->json(['status' => 'processing_setwp_command'], 200);
             }
+
 
             if (str_starts_with(strtolower($message), 'gbal')) {
                 $parts = array_map('trim', explode(',', $message));
@@ -5281,14 +5283,57 @@ class MasterController extends Controller
                 return response()->json(['status' => $error ? 'error_handled' : 'txn_data_sent'], 200);
             }
 
-            if (str_contains($message, ',')) {
-                $parts5 = array_map('trim', explode(',', $message));
+            // if (str_contains($message, ',')) {
+            //     $parts5 = array_map('trim', explode(',', $message));
+            //     if (count($parts5) !== 5 || in_array('', $parts5, true)) {
+            //         if ($fromId == $chatId) {
+            //             $missingParts = [
+            //                 "Invalid format.\nUse exactly: INR(currency),101(debit),103(credit),1000(amount),Hello(note)"
+            //             ];
+            //             $this->dispatchAsync(
+            //                 fn() => $this->processWebhookData($data, $missingParts, $bot_id),
+            //                 'processWebhookDataErrorHandling'
+            //             );
+            //             return response()->json(['status' => 'invalid_5_parts'], 200);
+            //         }
+            //     }
 
-                if (count($parts5) === 4 && !empty($replyNote)) {
-                    $parts5[] = trim($replyNote);
-                }
-                
-                if (count($parts5) !== 5 || in_array('', $parts5, true)) {
+            //     $currency = strtoupper($parts5[0]);
+            //     if (!preg_match('/^[A-Z]{3}$/', $currency)) {
+            //         return response()->json(['status' => 'ignored_non_currency'], 200);
+            //     }
+
+            //     if (!in_array($currency, $supportedCurrencies, true)) {
+            //         $errorMessage = "Unsupported currency '$currency'. Supported: " . implode(', ', $supportedCurrencies);
+            //         $this->dispatchAsync(
+            //             fn() => $this->processWebhookData($data, [$errorMessage], $bot_id),
+            //             'processWebhookDataErrorHandling'
+            //         );
+            //         return response()->json(['status' => 'invalid_currency'], 200);
+            //     }
+
+            //     $message = implode(',', array_map('strtolower', $parts5));
+
+            //     if (isset($data['message'])) {
+            //         $data['message']['text'] = $message;
+            //     } elseif (isset($data['business_message'])) {
+            //         $data['business_message']['text'] = $message;
+            //     }
+
+            //     $this->dispatchAsync(
+            //         fn() => $this->processWebhookData($data, [], $bot_id),
+            //         'processWebhookData'
+            //     );
+
+            //     return response()->json(['status' => 'processed'], 200);
+            // }
+
+            if (str_contains($message, ',')) {
+                $parts5      = array_map('trim', explode(',', $message));
+                $numParts    = count($parts5);
+                $hasReplyNote = !empty($replyNote);
+
+                if ($numParts < 4 || $numParts > 5 || ($numParts == 4 && !$hasReplyNote)) {
                     if ($fromId == $chatId) {
                         $missingParts = [
                             "Invalid format.\nUse exactly: INR(currency),101(debit),103(credit),1000(amount),Hello(note)"
@@ -5297,11 +5342,29 @@ class MasterController extends Controller
                             fn() => $this->processWebhookData($data, $missingParts, $bot_id),
                             'processWebhookDataErrorHandling'
                         );
-                        return response()->json(['status' => 'invalid_5_parts'], 200);
                     }
+                    return response()->json(['status' => 'invalid_parts'], 200);
                 }
 
-                $currency = strtoupper($parts5[0]);
+                $longNote = null;
+
+                if ($numParts == 5) {
+                    $normalizedParts = $parts5;
+                    if ($hasReplyNote) {
+                        $longNote = trim($replyNote);
+                    }
+                } else {
+                    $normalizedParts = [
+                        $parts5[0],
+                        $parts5[1],
+                        $parts5[2],
+                        $parts5[3],
+                        ''
+                    ];
+                    $longNote = trim($replyNote);
+                }
+
+                $currency = strtoupper($normalizedParts[0]);
                 if (!preg_match('/^[A-Z]{3}$/', $currency)) {
                     return response()->json(['status' => 'ignored_non_currency'], 200);
                 }
@@ -5315,12 +5378,16 @@ class MasterController extends Controller
                     return response()->json(['status' => 'invalid_currency'], 200);
                 }
 
-                $message = implode(',', array_map('strtolower', $parts5));
+                $message = implode(',', array_map('strtolower', $normalizedParts));
 
                 if (isset($data['message'])) {
                     $data['message']['text'] = $message;
                 } elseif (isset($data['business_message'])) {
                     $data['business_message']['text'] = $message;
+                }
+
+                if ($longNote !== null) {
+                    $data['long_note'] = $longNote;
                 }
 
                 $this->dispatchAsync(
@@ -6462,15 +6529,29 @@ class MasterController extends Controller
                 $decoded = json_decode($data['telegram_webhook_response'], true);
             }
 
+            // if ($communicationEnabled) {
+            //     $message = $decoded['message']['text'] ?? null;
+            //     $chatId = $decoded['message']['chat']['id'] ?? null;
+            //     $fromId = $decoded['message']['from']['id'] ?? null;
+            // } else {
+            //     $message = $data['message']['text'] ?? null;
+            //     $chatId = $data['message']['chat']['id'] ?? null;
+            //     $fromId = $data['message']['from']['id'] ?? null;
+            // }
+
             if ($communicationEnabled) {
                 $message = $decoded['message']['text'] ?? null;
-                $chatId = $decoded['message']['chat']['id'] ?? null;
-                $fromId = $decoded['message']['from']['id'] ?? null;
+                $chatId  = $decoded['message']['chat']['id'] ?? null;
+                $fromId  = $decoded['message']['from']['id'] ?? null;
+                $longNotes = $decoded['long_note'] ?? ($data['long_note'] ?? null);
             } else {
                 $message = $data['message']['text'] ?? null;
-                $chatId = $data['message']['chat']['id'] ?? null;
-                $fromId = $data['message']['from']['id'] ?? null;
+                $chatId  = $data['message']['chat']['id'] ?? null;
+                $fromId  = $data['message']['from']['id'] ?? null;
+                $longNotes = $data['long_note'] ?? null;
             }
+
+
             // \Log::info('Telegram Message Received in main fn', [
             //     'message' => $message,
             //     'chat_id' => $chatId,
