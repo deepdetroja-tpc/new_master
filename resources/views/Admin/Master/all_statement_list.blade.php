@@ -544,7 +544,7 @@
             $('#horizontal_head').html(htmlAllCurrency);
 
             $('.horizontal_table').DataTable().destroy();
-
+            console.log("ddd");
             horizontal_load_data(party, fromdate, todate);
 
             if (fromdate !== '' && todate !== '') {

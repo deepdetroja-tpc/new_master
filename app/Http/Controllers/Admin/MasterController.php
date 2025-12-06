@@ -2210,6 +2210,8 @@ class MasterController extends Controller
                 $row['long_note'] = $data->long_note;
                 $row['attachment'] = $data->attachment;
                 $row['status_flag'] = 'confirmed';
+                $row['cr_party_name'] = $data->cr_party_name;
+                $row['dr_party_name'] = $data->dr_party_name;
                 if ($data->dr_party == $partyId) {
                     $row['cr_party_balance'] = '-';
                     $row['dr_party_balance'] = $data->amount;
@@ -2292,6 +2294,8 @@ class MasterController extends Controller
                 $row['long_note'] = null;
                 $row['attachment'] = null;
                 $row['status_flag'] = 'pending';
+                $row['cr_party_name'] = $p->cr_party_name;
+                $row['dr_party_name'] = $p->dr_party_name;
 
                 if ($p->dr_party_id == $partyId) {
                     // Debit: subtract
@@ -2354,6 +2358,8 @@ class MasterController extends Controller
                                 str_contains(strtolower((string)($r['dr_party_balance'] ?? '')), $search) ||
                                 str_contains(strtolower((string)($r['cr_party_balance'] ?? '')), $search) ||
                                 str_contains(strtolower((string)($r['cbalance'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['cr_party_name'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['dr_party_name'] ?? '')), $search) ||
                                 str_contains(strtolower((string)($r['note'] ?? '')), $search);
                         });
                     }
@@ -3064,6 +3070,8 @@ class MasterController extends Controller
                     'attachment' => $data->attachment,
                     'status_flag' => 'confirmed',
                     'match_id'   => '',
+                    'cr_party_name' => $data->cr_party_name,
+                    'dr_party_name' => $data->dr_party_name,
                 ];
 
                 foreach ($types as $otherType) {
@@ -3143,28 +3151,26 @@ class MasterController extends Controller
                 });
             });
 
-            $pendingRows = $pendingQuery->orderByDesc('p.id')->get();
+            // Get last confirmed balance for this type
+            $transactionTable = "transaction_{$type}";
+            $lastConfirmed = DB::table($transactionTable)
+                ->where(function ($q) use ($req) {
+                    $q->where('dr_party', $req->party)->orWhere('cr_party', $req->party);
+                })
+                ->orderByDesc('srn')
+                ->first();
 
-            foreach ($pendingRows as $p) {
-                $transactionTable = "transaction_{$type}";
+            $startingBalance = 0;
+            if ($lastConfirmed) {
+                $startingBalance = ($lastConfirmed->dr_party == $req->party)
+                    ? $lastConfirmed->dr_party_balance
+                    : $lastConfirmed->cr_party_balance;
+            }
 
-                $lastDr = DB::table($transactionTable)
-                    ->where(function ($q) use ($p) {
-                        $q->where('dr_party', $p->dr_party_id)
-                            ->orWhere('cr_party', $p->dr_party_id);
-                    })
-                    ->orderByDesc('srn')->first();
+            $pendingRaw = $pendingQuery->orderBy('p.id', 'asc')->get();
+            $runningBalance = $startingBalance;
 
-                $lastCr = DB::table($transactionTable)
-                    ->where(function ($q) use ($p) {
-                        $q->where('dr_party', $p->cr_party_id)
-                            ->orWhere('cr_party', $p->cr_party_id);
-                    })
-                    ->orderByDesc('srn')->first();
-
-                $lastDrBal = $lastDr ? ($lastDr->dr_party == $p->dr_party_id ? $lastDr->dr_party_balance : $lastDr->cr_party_balance) : 0;
-                $lastCrBal = $lastCr ? ($lastCr->cr_party == $p->cr_party_id ? $lastCr->cr_party_balance : $lastCr->dr_party_balance) : 0;
-
+            foreach ($pendingRaw as $p) {
                 $row = [
                     'srn'         => $p->srn,
                     'date'        => $p->pending_timest,
@@ -3177,6 +3183,8 @@ class MasterController extends Controller
                     'attachment'  => null,
                     'status_flag' => 'pending',
                     'match_id'    => '',
+                    'cr_party_name' => $p->cr_party_name,
+                    'dr_party_name' => $p->dr_party_name,
                 ];
 
                 foreach ($types as $otherType) {
@@ -3186,15 +3194,15 @@ class MasterController extends Controller
                 }
 
                 if ($p->dr_party_id == $req->party) {
+                    $runningBalance = $runningBalance - $p->amount;
                     $row[$type . '_debit']    = $p->amount;
                     $row[$type . '_credit']   = '-';
-                    $row[$type . '_cbalance'] = $lastDrBal - $p->amount;
-                    $row['base_srn']          = $lastDr->srn ?? null;
+                    $row[$type . '_cbalance'] = $runningBalance;
                 } else {
+                    $runningBalance = $runningBalance + $p->amount;
                     $row[$type . '_debit']    = '-';
                     $row[$type . '_credit']   = $p->amount;
-                    $row[$type . '_cbalance'] = $lastCrBal + $p->amount;
-                    $row['base_srn']          = $lastCr->srn ?? null;
+                    $row[$type . '_cbalance'] = $runningBalance;
                 }
 
                 $mapParts = explode('_', $p->pending_table_map);
@@ -3515,6 +3523,8 @@ class MasterController extends Controller
                 $row['long_note'] = $data->long_note;
                 $row['attachment'] = $data->attachment;
                 $row['status_flag'] = 'confirmed';
+                $row['cr_party_name'] = $data->cr_party_name;
+                $row['dr_party_name'] = $data->dr_party_name;
                 if ($data->dr_party == $partyId) {
                     $row['cr_party_balance'] = '-';
                     $row['dr_party_balance'] = $data->amount;
@@ -3597,6 +3607,8 @@ class MasterController extends Controller
                 $row['long_note'] = null;
                 $row['attachment'] = null;
                 $row['status_flag'] = 'pending';
+                $row['cr_party_name'] = $p->cr_party_name;
+                $row['dr_party_name'] = $p->dr_party_name;
 
                 if ($p->dr_party_id == $partyId) {
                     // Debit: subtract
@@ -3659,6 +3671,8 @@ class MasterController extends Controller
                                 str_contains(strtolower((string)($r['dr_party_balance'] ?? '')), $search) ||
                                 str_contains(strtolower((string)($r['cr_party_balance'] ?? '')), $search) ||
                                 str_contains(strtolower((string)($r['cbalance'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['dr_party_name'] ?? '')), $search) ||
+                                str_contains(strtolower((string)($r['cr_party_name'] ?? '')), $search) ||
                                 str_contains(strtolower((string)($r['note'] ?? '')), $search);
                         });
                     }
