@@ -36,7 +36,7 @@ use Illuminate\Support\Facades\Crypt;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Config;
-
+use Illuminate\Support\Facades\Log;
 
 class MasterController extends Controller
 {
@@ -10880,6 +10880,64 @@ class MasterController extends Controller
             abort(404);
         }
     }
+    public function getLinkedTransaction(Request $request)
+    {
+        $p_tran_id = $request->srn;
+
+        $linkedTransaction = DB::table('pending_transactions as p')
+            ->leftJoin('party as pd', 'pd.srn', '=', 'p.dr_party')
+            ->leftJoin('party as pc', 'pc.srn', '=', 'p.cr_party')
+            ->select(
+                'p.id as srn',
+                'pd.party_name as dr_party',
+                'pc.party_name as cr_party',
+                'p.tr_amount as amount',
+                'p.note',
+                'p.currency',
+                'p.dr_party as dr_party_id',
+                'p.cr_party as cr_party_id'
+            )
+            ->where('p.p_tran_id', $p_tran_id)
+            ->first();
+
+        if ($linkedTransaction) {
+            // Calculate balances
+            $currencyParts = explode('-', $linkedTransaction->currency);
+            $currency = strtolower(trim($currencyParts[1] ?? $currencyParts[0]));
+            $transactionTable = "transaction_{$currency}";
+
+            $lastDr = DB::table($transactionTable)
+                ->where(function ($q) use ($linkedTransaction) {
+                    $q->where('dr_party', $linkedTransaction->dr_party_id)
+                        ->orWhere('cr_party', $linkedTransaction->dr_party_id);
+                })
+                ->orderByDesc('srn')
+                ->first();
+
+            $linkedTransaction->dr_party_balance = $lastDr
+                ? ($lastDr->dr_party == $linkedTransaction->dr_party_id
+                    ? $lastDr->dr_party_balance - $linkedTransaction->amount
+                    : $lastDr->cr_party_balance - $linkedTransaction->amount)
+                : (0 - $linkedTransaction->amount);
+
+            $lastCr = DB::table($transactionTable)
+                ->where(function ($q) use ($linkedTransaction) {
+                    $q->where('dr_party', $linkedTransaction->cr_party_id)
+                        ->orWhere('cr_party', $linkedTransaction->cr_party_id);
+                })
+                ->orderByDesc('srn')
+                ->first();
+
+            $linkedTransaction->cr_party_balance = $lastCr
+                ? ($lastCr->cr_party == $linkedTransaction->cr_party_id
+                    ? $lastCr->cr_party_balance + $linkedTransaction->amount
+                    : $lastCr->dr_party_balance + $linkedTransaction->amount)
+                : $linkedTransaction->amount;
+        }
+
+        return response()->json($linkedTransaction);
+    }
+
 
     public function pending_transaction(Request $request)
     {
@@ -10904,13 +10962,111 @@ class MasterController extends Controller
                     'p_tran_id',
                     'p.user_id',
                     'u.type',
-                    'u.user_name'
+                    'u.user_name',
+                    'p.dr_party as dr_party_id',
+                    'p.cr_party as cr_party_id'
                 )
                 ->where('p.status', '=', $status)
                 // ->orderBy('p.id', 'desc')
                 ->orderByDesc('p.id')
                 ->get();
+           
+            if ($status === 'pending') {
+                $pendingAsc = $pendingData->sortBy('srn')->values();
+                $calculated = collect();
+                $startingBalance = [];
+                $runningBalance = [];
+
+                foreach ($pendingAsc as $row) {
+                    // Log::info("----------------------------------------------------");
+                    // Log::info("Processing SRN: {$row->srn}, Currency: {$row->currency}, p_tran_id: {$row->p_tran_id}");
+
+                    $currencyParts = explode('-', $row->currency);
+
+                    if (count($currencyParts) == 1) {
+                        $currency = strtolower(trim($currencyParts[0]));
+                        // Log::info("Single currency : {$currency}");
+                    } else {
+                        if (!empty($row->p_tran_id)) {
+                            $currency = strtolower(trim($currencyParts[1]));
+                            // Log::info("Child currency: {$currency}");
+                        } else {
+                            $currency = strtolower(trim($currencyParts[0]));
+                            // Log::info("Parent currency: {$currency}");
+                        }
+                    }
+
+                    $transactionTable = "transaction_{$currency}";
+                    // Log::info("Using transaction table: {$transactionTable}");
+
+                    // CREATE UNIQUE KEYS: party_id + currency
+                    $drKey = $row->dr_party_id . '_' . $currency;
+                    $crKey = $row->cr_party_id . '_' . $currency;
+
+                    // ---- GET starting balance for DR party + currency ----
+                    if (!isset($startingBalance[$drKey])) {
+                        $lastDr = DB::table($transactionTable)
+                            ->where(function ($q) use ($row) {
+                                $q->where('dr_party', $row->dr_party_id)
+                                    ->orWhere('cr_party', $row->dr_party_id);
+                            })
+                            ->orderByDesc('srn')
+                            ->first();
+
+                        $startingBalance[$drKey] = $lastDr
+                            ? ($lastDr->dr_party == $row->dr_party_id ? $lastDr->dr_party_balance : $lastDr->cr_party_balance)
+                            : 0;
+                        // Log::info("Starting DR balance for Party {$row->dr_party_id} ({$currency}): " . $startingBalance[$drKey]);
+                    }
+
+                    // ---- GET starting balance for CR party + currency ----
+                    if (!isset($startingBalance[$crKey])) {
+                        $lastCr = DB::table($transactionTable)
+                            ->where(function ($q) use ($row) {
+                                $q->where('dr_party', $row->cr_party_id)
+                                    ->orWhere('cr_party', $row->cr_party_id);
+                            })
+                            ->orderByDesc('srn')
+                            ->first();
+
+                        $startingBalance[$crKey] = $lastCr
+                            ? ($lastCr->cr_party == $row->cr_party_id ? $lastCr->cr_party_balance : $lastCr->dr_party_balance)
+                            : 0;
+                        // Log::info("Starting CR balance for Party {$row->cr_party_id} ({$currency}): " . $startingBalance[$crKey]);
+                    }
+
+                    // ---- SET RUNNING BALANCE ----
+                    if (!isset($runningBalance[$drKey])) {
+                        $runningBalance[$drKey] = $startingBalance[$drKey];
+                    }
+                    if (!isset($runningBalance[$crKey])) {
+                        $runningBalance[$crKey] = $startingBalance[$crKey];
+                    }
+
+                    // Log::info("Before transaction DR running: {$runningBalance[$drKey]}");
+                    // Log::info("Before transaction CR running: {$runningBalance[$crKey]}");
+
+                    // ---- APPLY DEBIT / CREDIT ----
+                    $runningBalance[$drKey] -= $row->amount;
+                    $row->dr_party_balance = $runningBalance[$drKey];
+
+                    $runningBalance[$crKey] += $row->amount;
+                    $row->cr_party_balance = $runningBalance[$crKey];
+
+                    // Log::info("Transaction Amount: {$row->amount}");
+                    // Log::info("After transaction DR balance: {$row->dr_party_balance}");
+                    // Log::info("After transaction CR balance: {$row->cr_party_balance}");
+
+                    $row->description = $row->note;
+                    $calculated->push($row);
+                }
+
+                $pendingData = $calculated->sortByDesc('srn')->values();
+            }
+
+
             $referencedIds = $pendingData->pluck('p_tran_id')->filter()->all();
+            // $pendingData = $calculated->sortByDesc('id')->values();
             return Datatables::of($pendingData)
                 ->filter(function ($instance) use ($request) {
 

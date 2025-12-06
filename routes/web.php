@@ -85,5 +85,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/pending-transaction', 'pendingTransaction')->name('pending-transaction');
         Route::post('/update-party', 'updateParty')->name('update.party');
         Route::post('/get-party', 'getParty')->name('get.party');
+        Route::post('/get_linked_transaction', [MasterController::class, 'getLinkedTransaction'])->name('get_linked_transaction');
     });
 });

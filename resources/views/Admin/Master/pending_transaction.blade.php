@@ -167,6 +167,85 @@
             </div>
         </div>
     </div>
+    <!-- Confirmation Modal -->
+    <div id="confirm_action_modal" class="modal fade" role="dialog" aria-labelledby="confirmModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="confirmModalLabel">Confirm Transaction</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="confirm_srn">
+                    <input type="hidden" id="confirm_currency">
+                    <input type="hidden" id="confirm_status">
+                    <div class="row">
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                <label class="d-flex">DR Party</label>
+                                <input type="text" class="form-control" id="confirm_dr_party" readonly>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                <label class="float-left">DR Party Amount</label>
+                                <input type="text" class="form-control" id="confirm_dr_amount" readonly>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                <label class="d-flex">CR Party</label>
+                                <input type="text" class="form-control" id="confirm_cr_party" readonly>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                <label class="float-left">CR Party Amount</label>
+                                <input type="text" class="form-control" id="confirm_cr_amount" readonly>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                <label class="float-left">Transfer Amount</label>
+                                <input type="number" class="form-control" id="confirm_amount" readonly>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                <label class="float-left">Description</label>
+                                <input type="text" class="form-control" id="confirm_description" readonly>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-lg-12">
+                            <div class="form-group">
+                                <label class="float-left">Notes</label>
+                                <textarea class="form-control" rows="2" id="confirm_note" readonly></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer" style="display: block">
+                    <div id="confirmation-message" class="alert alert-warning text-center">
+                        <p id="confirm_action_text">Are you sure you want to perform this action?</p>
+                        <button type="button" id="confirm_yes" class="btn btn-danger">Yes
+                            <div class="spinner-border text-light d-none"
+                                style="width: 1rem; height: 1rem; border-width: 0.15em; margin-left: 5px;" role="status">
+                            </div>
+                        </button>
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">No</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 @endsection
 @section('scripts')
     <script type="text/javascript">
@@ -357,83 +436,403 @@
             //     });
             // });
             // Replace the dropdown change handler with this button click handler
-            $(document).on('click', '.status-btn', function() {
-                var srn = $(this).data('srn');
-                var currency = $(this).data('currency');
-                var status = $(this).data('status');
-                var row = $(this).closest('tr');
-                var button = $(this);
+            // $(document).on('click', '.status-btn', function() {
+            //     var srn = $(this).data('srn');
+            //     var currency = $(this).data('currency');
+            //     var status = $(this).data('status');
+            //     var row = $(this).closest('tr');
+            //     var button = $(this);
 
+            //     var statusText = status === 'success' ? 'Approve' : 'Reject';
+
+            //     Swal.fire({
+            //         title: 'Are you sure?',
+            //         text: "Do you want to " + statusText + " this transaction?",
+            //         icon: 'warning',
+            //         showCancelButton: true,
+            //         confirmButtonColor: status === 'success' ? '#28a745' : '#dc3545',
+            //         cancelButtonColor: '#6c757d',
+            //         confirmButtonText: 'Yes, ' + statusText + '!',
+            //         cancelButtonText: 'Cancel'
+            //     }).then((result) => {
+            //         if (result.isConfirmed) {
+            //             Swal.fire({
+            //                 title: 'Processing...',
+            //                 allowOutsideClick: false,
+            //                 didOpen: () => {
+            //                     Swal.showLoading();
+            //                 },
+            //                 showConfirmButton: false
+            //             });
+
+            //             $.ajax({
+            //                 url: "{{ route('update_status') }}",
+            //                 type: "POST",
+            //                 data: {
+            //                     _token: "{{ csrf_token() }}",
+            //                     srn: srn,
+            //                     currency: currency,
+            //                     status: status
+            //                 },
+            //                 success: function(res) {
+            //                     Swal.close();
+
+            //                     if (res.success) {
+            //                         Swal.fire({
+            //                             icon: 'success',
+            //                             title: 'Updated!',
+            //                             text: 'Transaction has been ' +
+            //                                 statusText + 'd successfully.',
+            //                             timer: 1500,
+            //                             showConfirmButton: false
+            //                         });
+
+            //                         table.row(row).remove().draw(false);
+            //                         rejectTable.ajax.reload(null, false);
+            //                     } else {
+            //                         Swal.fire({
+            //                             icon: 'error',
+            //                             title: 'Error!',
+            //                             text: res.message ||
+            //                                 'Something went wrong!'
+            //                         });
+            //                     }
+            //                 },
+            //                 error: function() {
+            //                     Swal.close();
+            //                     Swal.fire({
+            //                         icon: 'error',
+            //                         title: 'Error!',
+            //                         text: 'Failed to update status.'
+            //                     });
+            //                 }
+            //             });
+            //         }
+            //     });
+            // });
+
+            // $(document).on('click', '.status-btn', function() {
+            //     var srn = $(this).data('srn');
+            //     var currency = $(this).data('currency');
+            //     var status = $(this).data('status');
+            //     var row = $(this).closest('tr');
+
+            //     // Get transaction data from the row
+            //     var rowData = table.row(row).data();
+            //     console.log("rowData.dr_party_balance", rowData.dr_party_balance);
+
+            //     // Populate modal fields
+            //     $('#confirm_srn').val(srn);
+            //     $('#confirm_currency').val(currency);
+            //     $('#confirm_status').val(status);
+            //     $('#confirm_dr_party').val(rowData.dr_party);
+            //     $('#confirm_cr_party').val(rowData.cr_party);
+            //     $('#confirm_amount').val(rowData.amount);
+            //     $('#confirm_description').val(rowData.description || rowData.note || '');
+            //     $('#confirm_note').val(rowData.long_note || rowData.note || '');
+            //     $('#confirm_dr_amount').val(rowData.dr_party_balance || '');
+            //     $('#confirm_cr_amount').val(rowData.cr_party_balance || '');
+
+            //     // Update confirmation text
+            //     var actionText = status === 'success' ? 'approve' : 'reject';
+            //     $('#confirm_action_text').text('Are you sure you want to ' + actionText +
+            //         ' this transaction?');
+
+            //     // Show modal
+            //     $('#confirm_action_modal').modal('show');
+            // });
+
+            // Handle Yes button click in modal
+            $(document).on('click', '#confirm_yes', function() {
+                var srn = $('#confirm_srn').val();
+                var currency = $('#confirm_currency').val();
+                var status = $('#confirm_status').val();
                 var statusText = status === 'success' ? 'Approve' : 'Reject';
 
-                Swal.fire({
-                    title: 'Are you sure?',
-                    text: "Do you want to " + statusText + " this transaction?",
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonColor: status === 'success' ? '#28a745' : '#dc3545',
-                    cancelButtonColor: '#6c757d',
-                    confirmButtonText: 'Yes, ' + statusText + '!',
-                    cancelButtonText: 'Cancel'
-                }).then((result) => {
-                    if (result.isConfirmed) {
+                $('.spinner-border').removeClass('d-none');
+                $('#confirm_yes').prop('disabled', true);
+
+                $.ajax({
+                    url: "{{ route('update_status') }}",
+                    type: "POST",
+                    data: {
+                        _token: "{{ csrf_token() }}",
+                        srn: srn,
+                        currency: currency,
+                        status: status
+                    },
+                    success: function(res) {
+                        $('.spinner-border').addClass('d-none');
+                        $('#confirm_yes').prop('disabled', false);
+                        $('#confirm_action_modal').modal('hide');
+
+                        if (res.success) {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Updated!',
+                                text: 'Transaction has been ' + statusText +
+                                    'd successfully.',
+                                timer: 1500,
+                                showConfirmButton: false
+                            });
+
+                            table.ajax.reload(null, false);
+                            rejectTable.ajax.reload(null, false);
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error!',
+                                text: res.message || 'Something went wrong!'
+                            });
+                        }
+                    },
+                    error: function() {
+                        $('.spinner-border').addClass('d-none');
+                        $('#confirm_yes').prop('disabled', false);
+                        $('#confirm_action_modal').modal('hide');
                         Swal.fire({
-                            title: 'Processing...',
-                            allowOutsideClick: false,
-                            didOpen: () => {
-                                Swal.showLoading();
-                            },
-                            showConfirmButton: false
-                        });
-
-                        $.ajax({
-                            url: "{{ route('update_status') }}",
-                            type: "POST",
-                            data: {
-                                _token: "{{ csrf_token() }}",
-                                srn: srn,
-                                currency: currency,
-                                status: status
-                            },
-                            success: function(res) {
-                                Swal.close();
-
-                                if (res.success) {
-                                    Swal.fire({
-                                        icon: 'success',
-                                        title: 'Updated!',
-                                        text: 'Transaction has been ' +
-                                            statusText + 'd successfully.',
-                                        timer: 1500,
-                                        showConfirmButton: false
-                                    });
-
-                                    table.row(row).remove().draw(false);
-                                    rejectTable.ajax.reload(null, false);
-                                } else {
-                                    Swal.fire({
-                                        icon: 'error',
-                                        title: 'Error!',
-                                        text: res.message ||
-                                            'Something went wrong!'
-                                    });
-                                }
-                            },
-                            error: function() {
-                                Swal.close();
-                                Swal.fire({
-                                    icon: 'error',
-                                    title: 'Error!',
-                                    text: 'Failed to update status.'
-                                });
-                            }
+                            icon: 'error',
+                            title: 'Error!',
+                            text: 'Failed to update status.'
                         });
                     }
                 });
             });
 
 
+            $(document).on('click', '.status-btn', function() {
+                var srn = $(this).data('srn');
+                var currency = $(this).data('currency');
+                var status = $(this).data('status');
+                var row = $(this).closest('tr');
+                var rowData = table.row(row).data();
 
+                console.log("srn,", srn);
+
+                // Check if current srn exists as p_tran_id in another record OR if this row has p_tran_id
+                $.ajax({
+                    url: "{{ route('get_linked_transaction') }}",
+                    type: "POST",
+                    data: {
+                        _token: "{{ csrf_token() }}",
+                        srn: srn,
+                        p_tran_id: rowData.p_tran_id
+                    },
+                    success: function(response) {
+                        // console.log("rowData---", response);
+                        if (response && Object.keys(response).length > 0) {
+                            showModalWithBothTransactions(srn, currency, status, rowData,
+                                response);
+                        } else {
+                            showModalWithSingleTransaction(srn, currency, status, rowData);
+                        }
+                    },
+                    error: function() {
+                        showModalWithSingleTransaction(srn, currency, status, rowData);
+                    }
+                });
+            });
+
+            function showModalWithSingleTransaction(srn, currency, status, rowData) {
+                $('#confirm_srn').val(srn);
+                $('#confirm_currency').val(currency);
+                $('#confirm_status').val(status);
+                $('#confirm_dr_party').val(rowData.dr_party);
+                $('#confirm_cr_party').val(rowData.cr_party);
+                $('#confirm_amount').val(rowData.amount);
+                $('#confirm_description').val(rowData.description || rowData.note || '');
+                $('#confirm_note').val(rowData.long_note || rowData.note || '');
+                $('#confirm_dr_amount').val(rowData.dr_party_balance || '');
+                $('#confirm_cr_amount').val(rowData.cr_party_balance || '');
+
+                var actionText = status === 'success' ? 'approve' : 'reject';
+                $('#confirm_action_text').text('Are you sure you want to ' + actionText + ' this transaction?');
+                $('#confirm_action_modal').modal('show');
+            }
+
+            function showModalWithBothTransactions(srn, currency, status, rowData, linkedData) {
+                console.log("called", rowData);
+                console.log("linkedData", linkedData);
+
+                var modalBody = `
+        <input type="hidden" id="confirm_srn" value="${srn}">
+        <input type="hidden" id="confirm_currency" value="${currency}">
+        <input type="hidden" id="confirm_status" value="${status}">
+        
+        <h6 class="text-primary mb-3">Transaction 1</h6>
+        <div class="row">
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="d-flex">DR Party</label>
+                    <input type="text" class="form-control" value="${rowData.dr_party}" readonly>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="float-left">DR Party Amount</label>
+                    <input type="text" class="form-control" value="${rowData.dr_party_balance || ''}" readonly>
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="d-flex">CR Party</label>
+                    <input type="text" class="form-control" value="${rowData.cr_party}" readonly>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="float-left">CR Party Amount</label>
+                    <input type="text" class="form-control" value="${rowData.cr_party_balance || ''}" readonly>
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="float-left">Transfer Amount</label>
+                    <input type="number" class="form-control" value="${rowData.amount}" readonly>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="float-left">Description</label>
+                    <input type="text" class="form-control" value="${rowData.note || ''}" readonly>
+                </div>
+            </div>
+        </div>
+        
+        <hr class="my-4">
+        
+        <h6 class="text-success mb-3">Transaction 2 (Linked)</h6>
+        <div class="row">
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="d-flex">DR Party</label>
+                    <input type="text" class="form-control" value="${linkedData.dr_party}" readonly>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="float-left">DR Party Amount</label>
+                    <input type="text" class="form-control" value="${linkedData.dr_party_balance || ''}" readonly>
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="d-flex">CR Party</label>
+                    <input type="text" class="form-control" value="${linkedData.cr_party}" readonly>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="float-left">CR Party Amount</label>
+                    <input type="text" class="form-control" value="${linkedData.cr_party_balance || ''}" readonly>
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="float-left">Transfer Amount</label>
+                    <input type="number" class="form-control" value="${linkedData.amount}" readonly>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="float-left">Description</label>
+                    <input type="text" class="form-control" value="${linkedData.note || ''}" readonly>
+                </div>
+            </div>
+        </div>
+    `;
+
+                $('#confirm_action_modal .modal-body').html(modalBody);
+
+                var actionText = status === 'success' ? 'approve' : 'reject';
+                $('#confirm_action_text').text('Are you sure you want to ' + actionText + ' this transaction?');
+                $('#confirm_action_modal').modal('show');
+            }
+
+        });
+
+        // Reset modal when it closes
+        $('#confirm_action_modal').on('hidden.bs.modal', function() {
+            // Reset to original single transaction structure
+            var originalModalBody = `
+        <input type="hidden" id="confirm_srn">
+        <input type="hidden" id="confirm_currency">
+        <input type="hidden" id="confirm_status">
+        <div class="row">
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="d-flex">DR Party</label>
+                    <input type="text" class="form-control" id="confirm_dr_party" readonly>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="float-left">DR Party Amount</label>
+                    <input type="text" class="form-control" id="confirm_dr_amount" readonly>
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="d-flex">CR Party</label>
+                    <input type="text" class="form-control" id="confirm_cr_party" readonly>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="float-left">CR Party Amount</label>
+                    <input type="text" class="form-control" id="confirm_cr_amount" readonly>
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="float-left">Transfer Amount</label>
+                    <input type="number" class="form-control" id="confirm_amount" readonly>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="form-group">
+                    <label class="float-left">Description</label>
+                    <input type="text" class="form-control" id="confirm_description" readonly>
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-lg-12">
+                <div class="form-group">
+                    <label class="float-left">Notes</label>
+                    <textarea class="form-control" rows="2" id="confirm_note" readonly></textarea>
+                </div>
+            </div>
+        </div>
+    `;
+
+            // Reset modal body to original structure
+            $('#confirm_action_modal .modal-body').html(originalModalBody);
+
+            // Clear all values
+            $('#confirm_srn').val('');
+            $('#confirm_currency').val('');
+            $('#confirm_status').val('');
+            $('#confirm_dr_party').val('');
+            $('#confirm_cr_party').val('');
+            $('#confirm_amount').val('');
+            $('#confirm_description').val('');
+            $('#confirm_note').val('');
+            $('#confirm_dr_amount').val('');
+            $('#confirm_cr_amount').val('');
+            $('#confirm_action_text').text('');
         });
     </script>
 @endsection
