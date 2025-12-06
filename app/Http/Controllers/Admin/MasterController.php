@@ -5339,7 +5339,7 @@ class MasterController extends Controller
                     $cbBotId = $parts[3] ?? $bot_id;
 
                     if ($communicationEnabled) {
-                        return $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $cbBotId,$commandPart);
+                        return $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $cbBotId, $commandPart);
                     }
 
                     $this->dispatchAsync(
@@ -9496,7 +9496,7 @@ class MasterController extends Controller
         try {
             \Log::info('data');
             \Log::info($data);
-            
+
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
             if (empty($data)) {
@@ -10372,7 +10372,7 @@ class MasterController extends Controller
                 // ->orderBy('p.id', 'desc')
                 ->orderByDesc('p.id')
                 ->get();
-
+            $referencedIds = $pendingData->pluck('p_tran_id')->filter()->all();
             return Datatables::of($pendingData)
                 ->filter(function ($instance) use ($request) {
 
@@ -10458,9 +10458,16 @@ class MasterController extends Controller
                     </select>';
                 })
 
-                ->addColumn('rowClass', function ($row) {
-                    return $row->p_tran_id ? 'child-linked' : 'parent-linked';
+                ->addColumn('rowClass', function ($row) use ($referencedIds) {
+                    // Only mark the parent row (referenced by any p_tran_id)
+                    if (in_array($row->srn, $referencedIds)) {
+                        return 'child-linked';
+                    }
+
+                    // Otherwise, normal row
+                    return 'parent-linked';
                 })
+
 
                 ->rawColumns(['status_action', 'currency', 'rowClass'])
                 ->make(true);
