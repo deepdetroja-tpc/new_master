@@ -36,7 +36,7 @@ class SendDailyPartyBalance extends Command
 
         $cronSetting = DB::table('cron_settings')->first();
         if (!$cronSetting) {
-            \Log::warning('cron_settings: no record found');
+            // \Log::warning('cron_settings: no record found');
             return;
         }
 
