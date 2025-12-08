@@ -35,15 +35,25 @@ class SendDailyPartyBalance extends Command
         // \Log::info("cron called--------");
 
         $cronSetting = DB::table('cron_settings')->first();
+        if (!$cronSetting) {
+            \Log::warning('cron_settings: no record found');
+            return;
+        }
+
+        $cronEnabled = (int) ($cronSetting->cron_enabled ?? 0);
+
+        if ($cronEnabled !== 1) {
+            return;
+        }
         $intervalTime = $cronSetting->interval_time ?? 5;
         $cronBalanceTime = $cronSetting->cron_balance_time ?? '';
         $nowTime = Carbon::now('Asia/Kolkata')->format('H:i');
 
-        if ((int)$cronSetting->cron_enabled !== 1) {
-            return;
-        }
+        // if ($nowTime !== $cronBalanceTime) {
+        //     return;
+        // }
 
-        if ($nowTime !== $cronBalanceTime) {
+        if ($cronBalanceTime && $nowTime !== $cronBalanceTime) {
             return;
         }
         // \Log::info("cron called- 2-------");

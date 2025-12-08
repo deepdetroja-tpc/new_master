@@ -18,7 +18,7 @@ try {
         // Schedule::command('cron:send-daily-party-balance')->everyMinute();
         //Log::info("Time Set for Run Cron Job is" . $times->cron_balance_time);
     } else {
-        Log::info("Time Set for Run Cron Job");
+        // Log::info("Time Set for Run Cron Job");
     }
 } catch(Exception $e) {
     Log::info("Fail To Run Cron Job");
