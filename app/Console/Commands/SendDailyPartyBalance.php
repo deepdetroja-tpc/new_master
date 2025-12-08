@@ -757,6 +757,7 @@ class SendDailyPartyBalance extends Command
     //     }
     // }
 
+    //New code of 08/12/2025
     // private function sendToTelegram($chatId, $imagePathOrUrl)
     // {
     //     $token = config("services.telegram.bots.bot_1.token");

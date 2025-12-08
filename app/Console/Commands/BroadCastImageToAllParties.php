@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
 
 class BroadCastImageToAllParties extends Command
 {
@@ -96,9 +97,108 @@ class BroadCastImageToAllParties extends Command
      * @param string $imagePath
      * @return void
      */
+    // private function sendToTelegram($chatId, $imagePath = null, $message = null, $sendTime = null)
+    // {
+    //     $token = config("services.telegram.bots.bot_1.token");
+    //     if ($imagePath) {
+    //         $url = "https://api.telegram.org/bot{$token}/sendPhoto";
+    //         $response = Http::attach('photo', file_get_contents($imagePath), basename($imagePath))
+    //             ->post($url, ['chat_id' => $chatId]);
+    //     }
+
+    //     if ($message) {
+    //         $url = "https://api.telegram.org/bot{$token}/sendMessage";
+    //         $response = Http::post($url, [
+    //             'chat_id' => $chatId,
+    //             'text' => $message,
+    //             'parse_mode' => 'Markdown'
+    //         ]);
+    //     }
+
+    //     $data = json_decode($response, true);
+    //     if (isset($data['result']['chat']['id'])) {
+    //         $imagePath = basename(parse_url($imagePath, PHP_URL_PATH));
+    //         //\Log::info('imagePath in telegram');
+    //         //\Log::info($imagePath);
+    //         if ($imagePath) {
+    //             $message = 'Image uploaded in broadcast';
+    //         } elseif ($message) {
+    //             $message = $message . '-' . '(uploaded via broadcast)';
+    //         }
+
+    //         DB::table('webhook_data')->insert([
+    //             'chat_id' => $data['result']['chat']['id'],
+    //             'group_id' => null,
+    //             'message' => $message,
+    //             'full_name' => trim(($data['result']['from']['first_name'] ?? '') . ' ' . ($data['result']['from']['last_name'] ?? '')),
+    //             'group_name' => $data['result']['chat']['title'] ?? 'private',
+    //             'image' => $imagePath ? (Str::startsWith(basename($imagePath), 'cron_image_') ? basename($imagePath) : 'cron_image_' . basename($imagePath)) : null,
+    //             'file' => null,
+    //             'source_type' => 0,
+    //             'data' => json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
+    //             'instance_id' => null,
+    //             'source_account' => 'telegram bot',
+    //             'unique_message_id' =>  null,
+    //             'created_at' => $sendTime ?? now(),
+    //         ]);
+    //     }
+
+    //     if (!$response->successful()) {
+    //         Log::error("Telegram error: " . $response->body());
+    //         return;
+    //     }
+    //     // \Log::info('data in telegram response');
+    //     // \Log::info($data);
+    // }
+
     private function sendToTelegram($chatId, $imagePath = null, $message = null, $sendTime = null)
     {
+        $communicationEnabled = filter_var(
+            config('services.messaging.telegram.communication_enable', false),
+            FILTER_VALIDATE_BOOLEAN
+        );
+
+        if ($communicationEnabled) {
+            $attachmentKey = null;
+            $dbMessage = null;
+
+            if ($imagePath) {
+                $basename = basename(parse_url($imagePath, PHP_URL_PATH) ?: $imagePath);
+                $basename = Str::startsWith($basename, 'cron_image_')
+                    ? $basename
+                    : 'cron_image_' . $basename;
+
+                $s3Path = 'telegram/' . $basename;
+
+                $fileContents = file_get_contents($imagePath);
+                if ($fileContents === false) {
+                    Log::error("Unable to read image for S3 upload: {$imagePath}");
+                    return;
+                }
+
+                Storage::disk('s3')->put($s3Path, $fileContents, 'private');
+                $attachmentKey = $s3Path;
+
+                $dbMessage = 'Image uploaded in broadcast';
+            }
+
+            if ($message && !$dbMessage) {
+                $dbMessage = $message . ' - (uploaded via broadcast)';
+            }
+
+            DB::table('book_telegram_webhook_data')->insert([
+                'chat_id'           => (string) $chatId,
+                'message'           => $dbMessage,
+                'attachment'        => $attachmentKey,
+                'created_at'        => $sendTime ?? now(),
+                'updated_at'        => $sendTime ?? now(),
+            ]);
+
+            return;
+        }
+
         $token = config("services.telegram.bots.bot_1.token");
+
         if ($imagePath) {
             $url = "https://api.telegram.org/bot{$token}/sendPhoto";
             $response = Http::attach('photo', file_get_contents($imagePath), basename($imagePath))
@@ -108,55 +208,47 @@ class BroadCastImageToAllParties extends Command
         if ($message) {
             $url = "https://api.telegram.org/bot{$token}/sendMessage";
             $response = Http::post($url, [
-                'chat_id' => $chatId,
-                'text' => $message,
+                'chat_id'    => $chatId,
+                'text'       => $message,
                 'parse_mode' => 'Markdown'
             ]);
         }
 
-        $data = json_decode($response, true);
-        if (isset($data['result']['chat']['id'])) {
-            $imagePath = basename(parse_url($imagePath, PHP_URL_PATH));
-            //\Log::info('imagePath in telegram');
-            //\Log::info($imagePath);
-            if ($imagePath) {
-                $message = 'Image uploaded in broadcast';
-            } elseif ($message) {
-                $message = $message . '-' . '(uploaded via broadcast)';
-            }
-
-            DB::table('webhook_data')->insert([
-                'chat_id' => $data['result']['chat']['id'],
-                'group_id' => null,
-                'message' => $message,
-                'full_name' => trim(($data['result']['from']['first_name'] ?? '') . ' ' . ($data['result']['from']['last_name'] ?? '')),
-                'group_name' => $data['result']['chat']['title'] ?? 'private',
-                'image' => $imagePath ? (Str::startsWith(basename($imagePath), 'cron_image_') ? basename($imagePath) : 'cron_image_' . basename($imagePath)) : null,
-                'file' => null,
-                'source_type' => 0,
-                'data' => json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
-                'instance_id' => null,
-                'source_account' => 'telegram bot',
-                'unique_message_id' =>  null,
-                'created_at' => $sendTime ?? now(),
-            ]);
-        }
-
-        if (!$response->successful()) {
-            Log::error("Telegram error: " . $response->body());
+        if (!isset($response) || !$response->successful()) {
+            Log::error("Telegram error: " . ($response->body() ?? 'no response'));
             return;
         }
-        // \Log::info('data in telegram response');
-        // \Log::info($data);
-    }
 
-    /**
-     * Send image to WhatsApp.
-     *
-     * @param string $waChatId
-     * @param string $imagePath
-     * @return void
-     */
+        $data = json_decode($response, true);
+
+        if (isset($data['result']['chat']['id'])) {
+            $imageBase = $imagePath
+                ? basename(parse_url($imagePath, PHP_URL_PATH))
+                : null;
+
+            $loggedMessage = $imageBase
+                ? 'Image uploaded in broadcast'
+                : ($message ? $message . ' - (uploaded via broadcast)' : null);
+
+            DB::table('webhook_data')->insert([
+                'chat_id'        => $data['result']['chat']['id'],
+                'group_id'       => null,
+                'message'        => $loggedMessage,
+                'full_name'      => trim(($data['result']['from']['first_name'] ?? '') . ' ' . ($data['result']['from']['last_name'] ?? '')),
+                'group_name'     => $data['result']['chat']['title'] ?? 'private',
+                'image'          => $imageBase
+                    ? (Str::startsWith($imageBase, 'cron_image_') ? $imageBase : 'cron_image_' . $imageBase)
+                    : null,
+                'file'           => null,
+                'source_type'    => 0,
+                'data'           => json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
+                'instance_id'    => null,
+                'source_account' => 'telegram bot',
+                'unique_message_id' => null,
+                'created_at'     => $sendTime ?? now(),
+            ]);
+        }
+    }
 
     private function sendToWhatsApp($waChatId, $imagePath = null, $message = null, $sendTime = null)
     {
