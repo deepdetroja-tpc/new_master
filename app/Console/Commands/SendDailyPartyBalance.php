@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
 
 class SendDailyPartyBalance extends Command
 {
@@ -700,63 +701,176 @@ class SendDailyPartyBalance extends Command
         return $imageData;
     }
 
-    private function sendToTelegram($chatId, $imageUrl)
+    // private function sendToTelegram($chatId, $imageUrl)
+    // {
+
+    //     // $token = env('TELEGRAM_BOT_TOKEN');
+    //     $token = config("services.telegram.bots.bot_1.token");
+    //     $url = "https://api.telegram.org/bot{$token}/sendPhoto";
+
+    //     //$relativePath = str_replace(public_path(), '', $imagePath);
+    //     //$imageUrl = file_get_contents($imagePath), 'balance.png';
+    //     // Log::info('$imageUrl'. $imageUrl);
+    //     //\Log::info($imageUrl);
+
+    //     $data = [
+    //         'chat_id' => $chatId,
+    //         'photo' => $imageUrl,
+    //         'parse_mode' => 'Markdown',
+    //     ];
+
+    //     $response = Http::post("https://api.telegram.org/bot{$token}/sendPhoto", $data);
+
+    //     $data = json_decode($response, true);
+    //     if (isset($data['result']['chat']['id'])) {
+    //         $imagePath = basename(parse_url($imageUrl, PHP_URL_PATH));
+    //         $chatId = $data['result']['chat']['id'] ?? null;
+    //         $from = $data['result']['from'] ?? [];
+    //         $chat = $data['result']['chat'] ?? [];
+
+    //         $fullName = trim(($from['first_name'] ?? '') . ' ' . ($from['last_name'] ?? ''));
+    //         $groupName = $chat['type'] === 'group' || $chat['type'] === 'supergroup'
+    //             ? ($chat['title'] ?? 'unknown group')
+    //             : $fullName;
+    //         if (is_numeric($chatId)) {
+    //             DB::table('webhook_data')->insert([
+    //                 'chat_id' => $chatId,
+    //                 'group_id' => null,
+    //                 'message' => 'Image uploaded',
+    //                 //'full_name' => trim(($data['result']['from']['first_name'] ?? '') . ' ' . ($data['result']['from']['last_name'] ?? '')),
+    //                 //'group_name' => $data['result']['chat']['title'] ?? 'private',
+    //                 'full_name' => $fullName,
+    //                 'group_name' => $groupName,
+    //                 // 'image' => Str::startsWith($imagePath, 'balance_') ? $imagePath : 'balance_' . $imagePath,
+    //                 'image' => (Str::startsWith($imagePath, ['balance_', 'group_balance_'])) ? $imagePath : 'balance_' . $imagePath,
+    //                 'file' => null,
+    //                 'source_type' => 0,
+    //                 'data' => json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
+    //                 'instance_id' => null,
+    //                 'source_account' => 'telegram bot',
+    //                 'unique_message_id' =>  null,
+    //                 'created_at' => now(),
+    //             ]);
+    //         }
+    //     }
+
+    //     if (!$response->successful()) {
+    //         Log::error("Telegram error: " . $response->body());
+    //     }
+    // }
+
+    private function sendToTelegram($chatId, $imagePathOrUrl)
     {
-
-        // $token = env('TELEGRAM_BOT_TOKEN');
         $token = config("services.telegram.bots.bot_1.token");
-        $url = "https://api.telegram.org/bot{$token}/sendPhoto";
 
-        //$relativePath = str_replace(public_path(), '', $imagePath);
-        //$imageUrl = file_get_contents($imagePath), 'balance.png';
-        // Log::info('$imageUrl'. $imageUrl);
-        //\Log::info($imageUrl);
+        $communicationEnabled = filter_var(
+            config('services.messaging.telegram.communication_enable', false),
+            FILTER_VALIDATE_BOOLEAN
+        );
 
-        $data = [
-            'chat_id' => $chatId,
-            'photo' => $imageUrl,
-            'parse_mode' => 'Markdown',
-        ];
+        // 1) Decide what URL to send to Telegram + what to store in DB
+        $attachmentUrl = $imagePathOrUrl; // default: whatever was passed in
 
-        $response = Http::post("https://api.telegram.org/bot{$token}/sendPhoto", $data);
+        if ($communicationEnabled) {
+            // We want to store in AWS and use S3 URL as attachment
 
-        $data = json_decode($response, true);
-        if (isset($data['result']['chat']['id'])) {
-            $imagePath = basename(parse_url($imageUrl, PHP_URL_PATH));
-            $chatId = $data['result']['chat']['id'] ?? null;
-            $from = $data['result']['from'] ?? [];
-            $chat = $data['result']['chat'] ?? [];
+            // Try to get a clean filename
+            $basenameFromUrl = parse_url($imagePathOrUrl, PHP_URL_PATH);
+            $basename = basename($basenameFromUrl ?: $imagePathOrUrl);
+            if (!$basename) {
+                $basename = 'telegram_' . time() . '.png';
+            }
 
-            $fullName = trim(($from['first_name'] ?? '') . ' ' . ($from['last_name'] ?? ''));
-            $groupName = $chat['type'] === 'group' || $chat['type'] === 'supergroup'
-                ? ($chat['title'] ?? 'unknown group')
-                : $fullName;
-            if (is_numeric($chatId)) {
-                DB::table('webhook_data')->insert([
-                    'chat_id' => $chatId,
-                    'group_id' => null,
-                    'message' => 'Image uploaded',
-                    //'full_name' => trim(($data['result']['from']['first_name'] ?? '') . ' ' . ($data['result']['from']['last_name'] ?? '')),
-                    //'group_name' => $data['result']['chat']['title'] ?? 'private',
-                    'full_name' => $fullName,
-                    'group_name' => $groupName,
-                    // 'image' => Str::startsWith($imagePath, 'balance_') ? $imagePath : 'balance_' . $imagePath,
-                    'image' => (Str::startsWith($imagePath, ['balance_', 'group_balance_'])) ? $imagePath : 'balance_' . $imagePath,
-                    'file' => null,
-                    'source_type' => 0,
-                    'data' => json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
-                    'instance_id' => null,
-                    'source_account' => 'telegram bot',
-                    'unique_message_id' =>  null,
-                    'created_at' => now(),
-                ]);
+            $s3Path = 'telegram/' . $basename;
+
+            // Load file contents (supports both local path & http URL)
+            if (filter_var($imagePathOrUrl, FILTER_VALIDATE_URL)) {
+                $fileContents = @file_get_contents($imagePathOrUrl);
+            } else {
+                $fileContents = @file_get_contents($imagePathOrUrl);
+            }
+
+            if ($fileContents === false) {
+                Log::error("Unable to read image for S3 upload: {$imagePathOrUrl}");
+            } else {
+                Storage::disk('s3')->put($s3Path, $fileContents, 'private');
+                $attachmentUrl = Storage::disk('s3')
+                    ->temporaryUrl($s3Path, now()->addMinutes(10));
+                $attachmentKey = $s3Path;
             }
         }
 
+        // 2) Send photo to Telegram (use S3 URL if communicationEnabled)
+        $payload = [
+            'chat_id'    => $chatId,
+            'photo'      => $attachmentUrl,
+            'parse_mode' => 'Markdown',
+        ];
+
+        $response = Http::post("https://api.telegram.org/bot{$token}/sendPhoto", $payload);
+
         if (!$response->successful()) {
             Log::error("Telegram error: " . $response->body());
+            return;
+        }
+
+        $data = $response->json();
+
+        if (!isset($data['result']['chat']['id'])) {
+            return;
+        }
+
+        $result  = $data['result'];
+        $chat    = $result['chat'] ?? [];
+        $from    = $result['from'] ?? [];
+        $chatId  = $chat['id'] ?? null;
+
+        $fullName = trim(($from['first_name'] ?? '') . ' ' . ($from['last_name'] ?? ''));
+        $groupName = ($chat['type'] === 'group' || $chat['type'] === 'supergroup')
+            ? ($chat['title'] ?? 'unknown group')
+            : $fullName;
+
+        if ($communicationEnabled) {
+            DB::table('book_telegram_webhook_data')->insert([
+                'full_name'        => $fullName,
+                'group_name'       => $groupName,
+                'chat_id'          => (string) $chatId,
+                'message'          => 'Image uploaded',
+                'receiver_message' => null,
+                'source_account'   => 'telegram bot',
+                'attachment'       => $attachmentKey ?? null,
+                'data'             => json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
+                'receiver_response' => null,
+                'status'           => 'pending',
+                'pagination'       => null,
+                'created_at'       => now(),
+                'updated_at'       => now(),
+            ]);
+        } else {
+            if (is_numeric($chatId)) {
+                $imagePath = basename(parse_url($imagePathOrUrl, PHP_URL_PATH) ?: $imagePathOrUrl);
+
+                DB::table('webhook_data')->insert([
+                    'chat_id'        => $chatId,
+                    'group_id'       => null,
+                    'message'        => 'Image uploaded',
+                    'full_name'      => $fullName,
+                    'group_name'     => $groupName,
+                    'image'          => (Str::startsWith($imagePath, ['balance_', 'group_balance_']))
+                        ? $imagePath
+                        : 'balance_' . $imagePath,
+                    'file'           => null,
+                    'source_type'    => 0,
+                    'data'           => json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
+                    'instance_id'    => null,
+                    'source_account' => 'telegram bot',
+                    'unique_message_id' => null,
+                    'created_at'     => now(),
+                ]);
+            }
         }
     }
+
 
     private function sendToWhatsApp($waChatId, $imageUrl)
     {
