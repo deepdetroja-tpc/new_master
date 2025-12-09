@@ -5939,6 +5939,8 @@ class MasterController extends Controller
 
         $groupId      = $groupName !== 'private' ? $chatId : null;
         $duplicateKey = 'telegram_duplicate_' . md5($chatId . '_' . $groupId . '_' . strtolower($message));
+        $replyNote = $messageData['reply_to_message']['text'] ?? null;
+
 
         $isFirstBotToRespond = Cache::add($duplicateKey, true, 5);
 
@@ -6199,63 +6201,133 @@ class MasterController extends Controller
             }
 
             // ================== EXISTING LOGIC: 5-part INR,101,103,1000,Hello ==================
-            if (str_contains($message, ',')) {
-                $parts5 = array_map('trim', explode(',', $message));
+            // if (str_contains($message, ',')) {
+            //     $parts5 = array_map('trim', explode(',', $message));
 
-                if (count($parts5) !== 5 || in_array('', $parts5, true)) {
+            //     if (count($parts5) !== 5 || in_array('', $parts5, true)) {
+            //         if ($fromId == $chatId) {
+            //             $missingParts = [
+            //                 "Invalid format.\nUse exactly: INR(currency),101(debit),103(credit),1000(amount),Hello(note)"
+            //             ];
+            //             if ($communicationEnabled) {
+            //                 $result = $this->processWebhookData($decoded, $missingParts, $bot_id);
+            //                 return $result;
+            //             } else {
+            //                 $this->dispatchAsync(
+            //                     fn() => $this->processWebhookData($decoded, $missingParts, $bot_id),
+            //                     'processWebhookDataErrorHandling'
+            //                 );
+            //                 return response()->json(['status' => 'invalid_5_parts'], 200);
+            //             }
+            //         }
+            //     }
+
+            //     $currency = strtoupper($parts5[0]);
+            //     if (!preg_match('/^[A-Z]{3}$/', $currency)) {
+            //         return response()->json(['status' => 'ignored_non_currency'], 200);
+            //     }
+
+            //     if (!in_array($currency, $supportedCurrencies, true)) {
+            //         $errorMessage = "Unsupported currency '$currency'. Supported: " . implode(', ', $supportedCurrencies);
+            //         if ($communicationEnabled) {
+            //             $result = $this->processWebhookData($decoded, [$errorMessage], $bot_id);
+            //             return $result;
+            //         } else {
+            //             $this->dispatchAsync(
+            //                 fn() => $this->processWebhookData($decoded, [$errorMessage], $bot_id),
+            //                 'processWebhookDataErrorHandling'
+            //             );
+            //             return response()->json(['status' => 'invalid_currency'], 200);
+            //         }
+            //     }
+
+            //     $message = implode(',', array_map('strtolower', $parts5));
+
+            //     if (isset($decoded['message'])) {
+            //         $decoded['message']['text'] = $message;
+            //     } elseif (isset($decoded['business_message'])) {
+            //         $decoded['business_message']['text'] = $message;
+            //     }
+            //     if ($communicationEnabled) {
+            //         $result = $this->processWebhookData($decoded, [], $bot_id);
+            //         return $result;
+            //     } else {
+            //         $this->dispatchAsync(
+            //             fn() => $this->processWebhookData($decoded, [], $bot_id),
+            //             'processWebhookData'
+            //         );
+            //         return response()->json(['status' => 'processed'], 200);
+            //     }
+            // }
+
+            if (str_contains($message, ',')) {
+                $parts5      = array_map('trim', explode(',', $message));
+                $numParts    = count($parts5);
+                $hasReplyNote = !empty($replyNote);
+
+                if ($numParts < 4 || $numParts > 5 || ($numParts == 4 && !$hasReplyNote)) {
                     if ($fromId == $chatId) {
                         $missingParts = [
                             "Invalid format.\nUse exactly: INR(currency),101(debit),103(credit),1000(amount),Hello(note)"
                         ];
-                        if ($communicationEnabled) {
-                            $result = $this->processWebhookData($decoded, $missingParts, $bot_id);
-                            return $result;
-                        } else {
-                            $this->dispatchAsync(
-                                fn() => $this->processWebhookData($decoded, $missingParts, $bot_id),
-                                'processWebhookDataErrorHandling'
-                            );
-                            return response()->json(['status' => 'invalid_5_parts'], 200);
-                        }
+                        $this->dispatchAsync(
+                            fn() => $this->processWebhookData($decoded, $missingParts, $bot_id),
+                            'processWebhookDataErrorHandling'
+                        );
                     }
+                    return response()->json(['status' => 'invalid_parts'], 200);
                 }
 
-                $currency = strtoupper($parts5[0]);
+                $longNote = null;
+
+                if ($numParts == 5) {
+                    $normalizedParts = $parts5;
+                    if ($hasReplyNote) {
+                        $longNote = trim($replyNote);
+                    }
+                } else {
+                    $normalizedParts = [
+                        $parts5[0],
+                        $parts5[1],
+                        $parts5[2],
+                        $parts5[3],
+                        ''
+                    ];
+                    $longNote = trim($replyNote);
+                }
+
+                $currency = strtoupper($normalizedParts[0]);
                 if (!preg_match('/^[A-Z]{3}$/', $currency)) {
                     return response()->json(['status' => 'ignored_non_currency'], 200);
                 }
 
                 if (!in_array($currency, $supportedCurrencies, true)) {
                     $errorMessage = "Unsupported currency '$currency'. Supported: " . implode(', ', $supportedCurrencies);
-                    if ($communicationEnabled) {
-                        $result = $this->processWebhookData($decoded, [$errorMessage], $bot_id);
-                        return $result;
-                    } else {
-                        $this->dispatchAsync(
-                            fn() => $this->processWebhookData($decoded, [$errorMessage], $bot_id),
-                            'processWebhookDataErrorHandling'
-                        );
-                        return response()->json(['status' => 'invalid_currency'], 200);
-                    }
-                }
-
-                $message = implode(',', array_map('strtolower', $parts5));
-
-                if (isset($decoded['message'])) {
-                    $decoded['message']['text'] = $message;
-                } elseif (isset($decoded['business_message'])) {
-                    $decoded['business_message']['text'] = $message;
-                }
-                if ($communicationEnabled) {
-                    $result = $this->processWebhookData($decoded, [], $bot_id);
-                    return $result;
-                } else {
                     $this->dispatchAsync(
-                        fn() => $this->processWebhookData($decoded, [], $bot_id),
-                        'processWebhookData'
+                        fn() => $this->processWebhookData($decoded, [$errorMessage], $bot_id),
+                        'processWebhookDataErrorHandling'
                     );
-                    return response()->json(['status' => 'processed'], 200);
+                    return response()->json(['status' => 'invalid_currency'], 200);
                 }
+
+                $message = implode(',', array_map('strtolower', $normalizedParts));
+
+                if (isset($data['message'])) {
+                    $data['message']['text'] = $message;
+                } elseif (isset($data['business_message'])) {
+                    $data['business_message']['text'] = $message;
+                }
+
+                if ($longNote !== null) {
+                    $data['long_note'] = $longNote;
+                }
+
+                $this->dispatchAsync(
+                    fn() => $this->processWebhookData($data, [], $bot_id),
+                    'processWebhookData'
+                );
+
+                return response()->json(['status' => 'processed'], 200);
             }
         } catch (\Throwable $e) {
             \Log::error('Exception in handleWebhook:', ['message' => $e->getMessage()]);
@@ -10970,7 +11042,7 @@ class MasterController extends Controller
                 // ->orderBy('p.id', 'desc')
                 ->orderByDesc('p.id')
                 ->get();
-           
+
             if ($status === 'pending') {
                 $pendingAsc = $pendingData->sortBy('srn')->values();
                 $calculated = collect();
