@@ -5930,6 +5930,8 @@ class MasterController extends Controller
         $groupId      = $groupName !== 'private' ? $chatId : null;
         $duplicateKey = 'telegram_duplicate_' . md5($chatId . '_' . $groupId . '_' . strtolower($message));
         $replyNote = $messageData['reply_to_message']['text'] ?? null;
+        // \Log::info("replyNote");
+        // \Log::info($replyNote);
 
 
         $isFirstBotToRespond = Cache::add($duplicateKey, true, 5);
@@ -6230,19 +6232,22 @@ class MasterController extends Controller
                 // } elseif (isset($data['business_message'])) {
                 //     $data['business_message']['text'] = $message;
                 // }
+
                 if (isset($decoded['message'])) {
                     $decoded['message']['text'] = $message;
                 } elseif (isset($decoded['business_message'])) {
                     $decoded['business_message']['text'] = $message;
                 }
-                \Log::info($decoded);
-                \Log::info("----1111");
+
                 if ($longNote !== null) {
                     $decoded['long_note'] = $longNote;
                 }
 
+                // \Log::info($decoded);
+                // \Log::info("----1111");
+
                 if ($communicationEnabled) {
-                    $result = $this->processWebhookData($data, [], $bot_id);
+                    $result = $this->processWebhookData($decoded, [], $bot_id);
                     return $result;
                 }
 
@@ -6522,10 +6527,10 @@ class MasterController extends Controller
 
             // \Log::info("data*******");
             // \Log::info($data);
-            $decoded = [];
-            if (!empty($data['telegram_webhook_response'])) {
-                $decoded = json_decode($data['telegram_webhook_response'], true);
-            }
+            // $decoded = [];
+            // if (!empty($data['telegram_webhook_response'])) {
+            //     $decoded = json_decode($data['telegram_webhook_response'], true);
+            // }
             // if ($communicationEnabled) {
             //     $message = $decoded['message']['text'] ?? null;
             //     $chatId = $decoded['message']['chat']['id'] ?? null;
@@ -6536,23 +6541,28 @@ class MasterController extends Controller
             //     $fromId = $data['message']['from']['id'] ?? null;
             // }
 
-            if ($communicationEnabled) {
-                $message = $decoded['message']['text'] ?? null;
-                $chatId  = $decoded['message']['chat']['id'] ?? null;
-                $fromId  = $decoded['message']['from']['id'] ?? null;
-                $longNotes = $decoded['long_note'] ?? ($data['long_note'] ?? null);
-            } else {
-                $message = $data['message']['text'] ?? null;
-                $chatId  = $data['message']['chat']['id'] ?? null;
-                $fromId  = $data['message']['from']['id'] ?? null;
-                $longNotes = $data['long_note'] ?? null;
-            }
+            // if ($communicationEnabled) {
+            //     $message = $decoded['message']['text'] ?? null;
+            //     $chatId  = $decoded['message']['chat']['id'] ?? null;
+            //     $fromId  = $decoded['message']['from']['id'] ?? null;
+            //     $longNotes = $decoded['long_note'] ?? ($data['long_note'] ?? null);
+            // } else {
+            //     $message = $data['message']['text'] ?? null;
+            //     $chatId  = $data['message']['chat']['id'] ?? null;
+            //     $fromId  = $data['message']['from']['id'] ?? null;
+            //     $longNotes = $data['long_note'] ?? null;
+            // }
+
+            $message = $data['message']['text'] ?? null;
+            $chatId  = $data['message']['chat']['id'] ?? null;
+            $fromId  = $data['message']['from']['id'] ?? null;
+            $longNotes = $data['long_note'] ?? null;
 
             \Log::info('Telegram Message Received in main fn', [
                 'message' => $message,
                 'chat_id' => $chatId,
                 'from_id' => $fromId,
-                'data' => $data
+                'longNotes' => $longNotes
             ]);
 
             if (!$message) {
