@@ -5820,6 +5820,11 @@ class MasterController extends Controller
         } else {
             $decoded = $data;
         }
+        // \Log::info("decode----");
+        // \Log::info($decoded);
+        // \Log::info("----");
+        // \Log::info($data);
+
         $messageText =
             $data['message']['text']
             ?? $data['callback_query']['data']
@@ -6140,8 +6145,10 @@ class MasterController extends Controller
                 } elseif (isset($decoded['business_message'])) {
                     $decoded['business_message']['text'] = $message;
                 }
+                \Log::info($decoded);
+                \Log::info("----1111");
                 if ($communicationEnabled) {
-                    $result = $this->processWebhookData($decoded, [], $bot_id);
+                    $result = $this->processWebhookData($data, [], $bot_id);
                     return $result;
                 }
             }
@@ -6412,11 +6419,12 @@ class MasterController extends Controller
         try {
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
+            // \Log::info("data*******");
+            // \Log::info($data);
             $decoded = [];
             if (!empty($data['telegram_webhook_response'])) {
                 $decoded = json_decode($data['telegram_webhook_response'], true);
             }
-
             // if ($communicationEnabled) {
             //     $message = $decoded['message']['text'] ?? null;
             //     $chatId = $decoded['message']['chat']['id'] ?? null;
@@ -6438,7 +6446,6 @@ class MasterController extends Controller
                 $fromId  = $data['message']['from']['id'] ?? null;
                 $longNotes = $data['long_note'] ?? null;
             }
-
 
             \Log::info('Telegram Message Received in main fn', [
                 'message' => $message,
@@ -6818,6 +6825,7 @@ class MasterController extends Controller
                 return;
             }
             \Log::info("return handleTransaction");
+            \Log::info($data);
             return $this->handleTransaction($data, true, $bot_id);
         } catch (\Exception $e) {
             \Log::error("Error processing webhook data: " . $e->getMessage());
