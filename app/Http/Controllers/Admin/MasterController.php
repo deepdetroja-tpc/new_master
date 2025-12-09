@@ -5836,8 +5836,8 @@ class MasterController extends Controller
         // ======================================================
         if (isset($decoded['callback_query'])) {
             $callback       = $decoded['callback_query'];
-            \Log::info('callback');
-            \Log::info($callback);
+            // \Log::info('callback');
+            // \Log::info($callback);
             $callbackData   = $callback['data'] ?? '';
             $callbackChatId = $callback['message']['chat']['id'] ?? null;
             $fromId         = $callback['from']['id'] ?? null;
@@ -5860,21 +5860,14 @@ class MasterController extends Controller
                     if ($communicationEnabled) {
                         return $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $cbBotId, $commandPart);
                     }
-
-                    $this->dispatchAsync(
-                        fn() => $this->getInfoByGroupSRN($groupId, $callbackChatId, $newPage, $cbBotId),
-                        'getInfoByGroupSRN'
-                    );
-
-                    return response()->json(['status' => 'callback handled'], 200);
                 }
             }
 
             // ---- party pagination: page:2:find,party: ----
             if (str_starts_with($callbackData, "page:")) {
                 $parts = explode(':', $callbackData);
-                \Log::info('parts in callback');
-                \Log::info($parts);
+                // \Log::info('parts in callback');
+                // \Log::info($parts);
 
                 $newPage = (int) ($parts[1] ?? 1);
                 $param   = $parts[2] ?? '';
@@ -5889,24 +5882,16 @@ class MasterController extends Controller
                 }
                 $command = $param ?? null;
 
-                \Log::info('resolved searchTerm from callback', [
-                    'searchTerm' => $searchTerm,
-                    'page'       => $newPage,
-                    'bot_id'     => $cbBotId,
-                ]);
+                // \Log::info('resolved searchTerm from callback', [
+                //     'searchTerm' => $searchTerm,
+                //     'page'       => $newPage,
+                //     'bot_id'     => $cbBotId,
+                // ]);
 
                 if ($communicationEnabled) {
                     // Return array to cron (message + keyboard + pagination)
                     return $this->getInfoByName($searchTerm, $callbackChatId, $newPage, $cbBotId, $command);
                 }
-
-                // Non-communication mode → direct send
-                $this->dispatchAsync(
-                    fn() => $this->getInfoByName($searchTerm, $callbackChatId, $newPage, $cbBotId, $command),
-                    'getInfoByName'
-                );
-
-                return response()->json(['status' => 'callback handled'], 200);
             }
 
             // Unknown callback type
@@ -5982,13 +5967,6 @@ class MasterController extends Controller
                                 'message'  => $errorMsg,
                                 'keyboard' => null,
                             ];
-                        } else {
-                            $this->sendMessageToTelegram(
-                                $chatId,
-                                $this->escapeMarkdown($errorMsg),
-                                null,
-                                $bot_id
-                            );
                         }
                     }
                     return response()->json(['status' => 'invalid_format'], 200);
@@ -6000,9 +5978,6 @@ class MasterController extends Controller
                 if ($communicationEnabled) {
                     $result =  $this->linkPartyChatId($accountNumber, $partyChatId, $chatId, $bot_id);
                     return $result;
-                } else {
-                    $this->dispatchAsync(fn() => $this->linkPartyChatId($accountNumber, $partyChatId, $chatId, $bot_id), 'linkPartyChatId');
-                    return response()->json(['status' => 'processing_set_command'], 200);
                 }
             }
 
@@ -6018,13 +5993,6 @@ class MasterController extends Controller
                                 'message'  => $errorMsg,
                                 'keyboard' => null,
                             ];
-                        } else {
-                            $this->sendMessageToTelegram(
-                                $chatId,
-                                $this->escapeMarkdown($errorMsg),
-                                null,
-                                $bot_id
-                            );
                         }
                     }
                     return response()->json(['status' => 'invalid_format'], 200);
@@ -6036,13 +6004,6 @@ class MasterController extends Controller
                 if ($communicationEnabled) {
                     $result =  $this->linkPartyEmail($accountNumber, $partyEmail, $chatId, $bot_id);
                     return $result;
-                } else {
-                    $this->dispatchAsync(
-                        fn() => $this->linkPartyEmail($accountNumber, $partyEmail, $chatId, $bot_id),
-                        'linkPartyEmail'
-                    );
-
-                    return response()->json(['status' => 'processing_setemail_command'], 200);
                 }
             }
 
@@ -6058,13 +6019,6 @@ class MasterController extends Controller
                                 'message'  => $errorMsg,
                                 'keyboard' => null,
                             ];
-                        } else {
-                            $this->sendMessageToTelegram(
-                                $chatId,
-                                $this->escapeMarkdown($errorMsg),
-                                null,
-                                $bot_id
-                            );
                         }
                     }
                     return response()->json(['status' => 'invalid_format'], 200);
@@ -6075,13 +6029,6 @@ class MasterController extends Controller
                 if ($communicationEnabled) {
                     $result = $this->linkPartyWhatsapp($accountNumber, $partyWpNo, $chatId, $bot_id);
                     return $result;
-                } else {
-                    $this->dispatchAsync(
-                        fn() => $this->linkPartyWhatsapp($accountNumber, $partyWpNo, $chatId, $bot_id),
-                        'linkPartyWhatsapp'
-                    );
-
-                    return response()->json(['status' => 'processing_setwp_command'], 200);
                 }
             }
 
@@ -6100,17 +6047,6 @@ class MasterController extends Controller
                         $result =  $this->getInfoByGroupSRN($name, $chatId, 1, $bot_id, $message);
                         return $result;
                     }
-                } else {
-                    if (count($parts) != 2 || empty($parts[1])) {
-                        if ($fromId == $chatId) {
-                            $this->dispatchAsync(fn() => $this->getInfoByGroupSRN(null, $chatId, 1, $bot_id), 'sendMissingNameError');
-                        }
-                    } else {
-                        $name = $parts[1];
-                        $this->dispatchAsync(fn() => $this->getInfoByGroupSRN($name, $chatId, 1, $bot_id), 'getInfoByGroupSRN');
-                    }
-
-                    return response()->json(['status' => 'group data sent'], 200);
                 }
             }
 
@@ -6127,16 +6063,6 @@ class MasterController extends Controller
                         $accNo = $parts[1];
                         $result = $this->getBalanceByChatId($chatId, $accNo, $bot_id);
                         return $result;
-                    }
-                    return response()->json(['status' => 'balance_for_account_sent'], 200);
-                } else {
-                    if (count($parts) != 2 || !is_numeric($parts[1])) {
-                        if ($fromId == $chatId) {
-                            $this->dispatchAsync(fn() => $this->getBalanceByChatId($chatId, null, $bot_id), 'getBalanceByChatId');
-                        }
-                    } else {
-                        $accNo = $parts[1];
-                        $this->dispatchAsync(fn() => $this->getBalanceByChatId($chatId, $accNo, $bot_id), 'getBalanceByChatId');
                     }
                     return response()->json(['status' => 'balance_for_account_sent'], 200);
                 }
@@ -6175,26 +6101,6 @@ class MasterController extends Controller
                         $result =  $this->getAcTxnData($currency, $partyAccNo, $chatId, $fromId, [], 'telegram', $fromId, null, null, null, null, $bot_id);
                         return $result;
                     }
-                } else {
-                    if ($error) {
-                        if ($fromId === $chatId) {
-                            $this->dispatchAsync(
-                                fn() =>
-                                $this->getAcTxnData(null, null, $chatId, $fromId, [], 'telegram', $fromId, $error, null, null, null, $bot_id),
-                                'getAcTxnData'
-                            );
-                        } else {
-                            \Log::info("Error exists, but not sending because fromId !== chatId");
-                        }
-                    } else {
-                        $this->dispatchAsync(
-                            fn() =>
-                            $this->getAcTxnData($currency, $partyAccNo, $chatId, $fromId, [], 'telegram', $fromId, null, null, null, null, $bot_id),
-                            'getAcTxnData'
-                        );
-                    }
-
-                    return response()->json(['status' => $error ? 'error_handled' : 'txn_data_sent'], 200);
                 }
             }
 
@@ -6210,12 +6116,6 @@ class MasterController extends Controller
                         if ($communicationEnabled) {
                             $result = $this->processWebhookData($decoded, $missingParts, $bot_id);
                             return $result;
-                        } else {
-                            $this->dispatchAsync(
-                                fn() => $this->processWebhookData($decoded, $missingParts, $bot_id),
-                                'processWebhookDataErrorHandling'
-                            );
-                            return response()->json(['status' => 'invalid_5_parts'], 200);
                         }
                     }
                 }
@@ -6230,12 +6130,6 @@ class MasterController extends Controller
                     if ($communicationEnabled) {
                         $result = $this->processWebhookData($decoded, [$errorMessage], $bot_id);
                         return $result;
-                    } else {
-                        $this->dispatchAsync(
-                            fn() => $this->processWebhookData($decoded, [$errorMessage], $bot_id),
-                            'processWebhookDataErrorHandling'
-                        );
-                        return response()->json(['status' => 'invalid_currency'], 200);
                     }
                 }
 
@@ -6249,12 +6143,6 @@ class MasterController extends Controller
                 if ($communicationEnabled) {
                     $result = $this->processWebhookData($decoded, [], $bot_id);
                     return $result;
-                } else {
-                    $this->dispatchAsync(
-                        fn() => $this->processWebhookData($decoded, [], $bot_id),
-                        'processWebhookData'
-                    );
-                    return response()->json(['status' => 'processed'], 200);
                 }
             }
         } catch (\Throwable $e) {
@@ -10970,7 +10858,7 @@ class MasterController extends Controller
                 // ->orderBy('p.id', 'desc')
                 ->orderByDesc('p.id')
                 ->get();
-           
+
             if ($status === 'pending') {
                 $pendingAsc = $pendingData->sortBy('srn')->values();
                 $calculated = collect();
