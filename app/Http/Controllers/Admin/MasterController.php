@@ -1313,7 +1313,7 @@ class MasterController extends Controller
 
                 if ($isCommission) {
                     $insertID = DB::table($stringtable)->insertGetId($data);
-                    \Log::info("callllll");
+                    // \Log::info("callllll");
                     $retrivedata = DB::table("transaction_$type as t")
                         ->join('users as u', 'u.id', '=', 't.user_id')
                         ->join('party as pd', 'pd.srn', '=', 't.dr_party')
@@ -8411,7 +8411,8 @@ class MasterController extends Controller
                     if ($inlineKeyboard) {
                         $data['reply_markup'] = json_encode($inlineKeyboard);
                     }
-
+                    \Log::info("------==========");
+                    \Log::info($fileContent);
                     $response = Http::attach('document', $fileContent, $fileName)
                         ->post("https://api.telegram.org/bot{$botToken}/sendDocument", $data);
                 } else {
@@ -8423,8 +8424,8 @@ class MasterController extends Controller
                     if ($inlineKeyboard) {
                         $data['reply_markup'] = json_encode($inlineKeyboard);
                     }
-                    \Log::info($data);
-                    \Log::info("----data-----");
+                    // \Log::info($data);
+                    // \Log::info("----data-----");
                     // if ($communicationEnabled) {
                     //     \Log::info("called here when call");
                     //     $responseData = [
@@ -11222,9 +11223,11 @@ class MasterController extends Controller
 
     public function update_status(Request $request)
     {
+        \Log::info("callee dhere");
         $currency = strtolower($request->currency);
         $srn = $request->srn;
         $status = $request->status;
+        $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
         // Fetch record using model
         $pending = PendingTransaction::find($srn);
@@ -11358,16 +11361,60 @@ class MasterController extends Controller
             "Description: *$pending->note*\n";
         // "Note: *$req->note*";
 
-        // if (env('TELEGRAM_ENABLED') == 1) {
         if (config('services.messaging.telegram.enabled')) {
             if ($excludeAttachment == 1) {
-                $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
-                $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                if ($communicationEnabled) {
+                    $entries = [
+                        [
+                            'chat_id'    => (string) $dr_chatId,
+                            'message'    => "Debit Notification:\n" . $responseMessage,
+                            'attachment' => $pending->attachment,
+                            'created_at' =>  now(),
+                            'updated_at' =>  now(),
+                        ],
+                        [
+                            'chat_id'    => (string) $cr_chatId,
+                            'message'    => "Credit Notification:\n" . $responseMessage,
+                            'attachment' => $pending->attachment,
+                            'created_at' =>  now(),
+                            'updated_at' =>  now(),
+                        ],
+                    ];
+                    // \Log::info("Telegram entries to insert:", $entries);
+
+                    DB::table('book_telegram_webhook_data')->insert($entries);
+                } else {
+                    $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                    $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1', $fileUrl);
+                }
             } else {
-                $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
-                $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
+                if ($communicationEnabled) {
+                    $entries = [
+                        [
+                            'chat_id'    => (string) $dr_chatId,
+                            'message'    => "Debit Notification:\n" . $responseMessage,
+                            'created_at' =>  now(),
+                            'updated_at' =>  now(),
+                        ],
+                        [
+                            'chat_id'    => (string) $cr_chatId,
+                            'message'    => "Credit Notification:\n" . $responseMessage,
+                            'created_at' =>  now(),
+                            'updated_at' =>  now(),
+                        ],
+                    ];
+                    // \Log::info("Telegram entries to insert:", $entries);
+
+                    DB::table('book_telegram_webhook_data')->insert($entries);
+                } else {
+                    $this->sendMessageToTelegram($dr_chatId, "Debit Notification:\n" . $responseMessage, null, 'bot_1');
+                    $this->sendMessageToTelegram($cr_chatId, "Credit Notification:\n" . $responseMessage, null, 'bot_1');
+                }
             }
         }
+
+        // if (env('TELEGRAM_ENABLED') == 1) {
+
         // }
 
         // if (env('WHATSAPP_ENABLED') == 1) {
@@ -11419,6 +11466,8 @@ class MasterController extends Controller
     public function finalizeExchange(PendingTransaction $pending, PendingTransaction $linked)
     {
         try {
+            \Log::info("2nd caa");
+            $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
             $user = User::where('id', $pending->user_id)->first();
             $get_exch = $this->utils->getExchParty($user->user_name);
             if (!empty($get_exch)) {
@@ -11514,6 +11563,7 @@ class MasterController extends Controller
                     'actual_rate' => $linked->actual_rate,
                     'map' => $linked->map,
                 );
+                \Log::info("3nd caa");
 
                 if (!empty($insert_data && $to_insert_data)) {
                     $from_insert = DB::table($table)->insertGetId($insert_data);
@@ -11538,6 +11588,7 @@ class MasterController extends Controller
                         'note' => "exch " . $from_currency . "_" . $to_currency . " " . $pending->tr_amount . " x " . $rate_amount . " = " . $linked->tr_amount . " (" . $pending->actual_rate . ")",
                         'user' => Auth::User()->user_name,
                     );
+                    \Log::info("4nd caa");
 
                     if ($from_insert && $to_insert) {
                         $chatId = DB::table('party')->where('srn', $pending->dr_party)->value('chat_id');
@@ -11555,7 +11606,21 @@ Notes: {$receipt['note']}
 User: {$receipt['user']} *";
 
                         if (config('services.messaging.telegram.enabled')) {
-                            $this->sendMessageToTelegram($chatId, $message);
+                            if ($communicationEnabled) {
+                                DB::table('book_telegram_webhook_data')->insert([
+                                    'chat_id'    => $chatId,
+                                    'message'    => $message,
+                                    'created_at' => now(),
+                                    'updated_at' => now(),
+                                ]);
+                            } else {
+                                // \Log::info(">>> Triggering Telegram Send", [
+                                //     'chat_id'  => $chatId,
+                                //     'message'  => $message,
+                                // ]);
+
+                                $this->sendMessageToTelegram($chatId, $message);
+                            }
                         }
                         $msg = array("st" => "success", "msg" => $receipt);
                     }
