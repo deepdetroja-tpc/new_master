@@ -6440,12 +6440,12 @@ class MasterController extends Controller
             }
 
 
-            // \Log::info('Telegram Message Received in main fn', [
-            //     'message' => $message,
-            //     'chat_id' => $chatId,
-            //     'from_id' => $fromId,
-            //     'data' => $data
-            // ]);
+            \Log::info('Telegram Message Received in main fn', [
+                'message' => $message,
+                'chat_id' => $chatId,
+                'from_id' => $fromId,
+                'data' => $data
+            ]);
 
             if (!$message) {
                 \Log::info('No message received');
