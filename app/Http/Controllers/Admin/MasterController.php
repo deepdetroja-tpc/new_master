@@ -6181,12 +6181,15 @@ class MasterController extends Controller
                         $missingParts = [
                             "Invalid format.\nUse exactly: INR(currency),101(debit),103(credit),1000(amount),Hello(note)"
                         ];
-                        $this->dispatchAsync(
-                            fn() => $this->processWebhookData($decoded, $missingParts, $bot_id),
-                            'processWebhookDataErrorHandling'
-                        );
+                        // $this->dispatchAsync(
+                        //     fn() => $this->processWebhookData($decoded, $missingParts, $bot_id),
+                        //     'processWebhookDataErrorHandling'
+                        // );
+                        if ($communicationEnabled) {
+                            $result = $this->processWebhookData($decoded, $missingParts, $bot_id);
+                            return $result;
+                        }
                     }
-                    return response()->json(['status' => 'invalid_parts'], 200);
                 }
 
                 $longNote = null;
@@ -6214,29 +6217,39 @@ class MasterController extends Controller
 
                 if (!in_array($currency, $supportedCurrencies, true)) {
                     $errorMessage = "Unsupported currency '$currency'. Supported: " . implode(', ', $supportedCurrencies);
-                    $this->dispatchAsync(
-                        fn() => $this->processWebhookData($decoded, [$errorMessage], $bot_id),
-                        'processWebhookDataErrorHandling'
-                    );
-                    return response()->json(['status' => 'invalid_currency'], 200);
+                    if ($communicationEnabled) {
+                        $result = $this->processWebhookData($decoded, [$errorMessage], $bot_id);
+                        return $result;
+                    }
                 }
 
                 $message = implode(',', array_map('strtolower', $normalizedParts));
 
-                if (isset($data['message'])) {
-                    $data['message']['text'] = $message;
-                } elseif (isset($data['business_message'])) {
-                    $data['business_message']['text'] = $message;
+                // if (isset($data['message'])) {
+                //     $data['message']['text'] = $message;
+                // } elseif (isset($data['business_message'])) {
+                //     $data['business_message']['text'] = $message;
+                // }
+                if (isset($decoded['message'])) {
+                    $decoded['message']['text'] = $message;
+                } elseif (isset($decoded['business_message'])) {
+                    $decoded['business_message']['text'] = $message;
                 }
-
+                \Log::info($decoded);
+                \Log::info("----1111");
                 if ($longNote !== null) {
-                    $data['long_note'] = $longNote;
+                    $decoded['long_note'] = $longNote;
                 }
 
-                $this->dispatchAsync(
-                    fn() => $this->processWebhookData($data, [], $bot_id),
-                    'processWebhookData'
-                );
+                if ($communicationEnabled) {
+                    $result = $this->processWebhookData($data, [], $bot_id);
+                    return $result;
+                }
+
+                // $this->dispatchAsync(
+                //     fn() => $this->processWebhookData($data, [], $bot_id),
+                //     'processWebhookData'
+                // );
 
                 return response()->json(['status' => 'processed'], 200);
             }
