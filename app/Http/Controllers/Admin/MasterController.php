@@ -6182,7 +6182,7 @@ class MasterController extends Controller
                             "Invalid format.\nUse exactly: INR(currency),101(debit),103(credit),1000(amount),Hello(note)"
                         ];
                         $this->dispatchAsync(
-                            fn() => $this->processWebhookData($data, $missingParts, $bot_id),
+                            fn() => $this->processWebhookData($decoded, $missingParts, $bot_id),
                             'processWebhookDataErrorHandling'
                         );
                     }
@@ -6215,7 +6215,7 @@ class MasterController extends Controller
                 if (!in_array($currency, $supportedCurrencies, true)) {
                     $errorMessage = "Unsupported currency '$currency'. Supported: " . implode(', ', $supportedCurrencies);
                     $this->dispatchAsync(
-                        fn() => $this->processWebhookData($data, [$errorMessage], $bot_id),
+                        fn() => $this->processWebhookData($decoded, [$errorMessage], $bot_id),
                         'processWebhookDataErrorHandling'
                     );
                     return response()->json(['status' => 'invalid_currency'], 200);
