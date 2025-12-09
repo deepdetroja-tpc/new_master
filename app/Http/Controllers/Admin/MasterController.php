@@ -10890,6 +10890,7 @@ class MasterController extends Controller
     public function getLinkedTransaction(Request $request)
     {
         $p_tran_id = $request->srn;
+        // $id = $request->p_tran_id;
 
         $linkedTransaction = DB::table('pending_transactions as p')
             ->leftJoin('party as pd', 'pd.srn', '=', 'p.dr_party')
@@ -10900,12 +10901,14 @@ class MasterController extends Controller
                 'pc.party_name as cr_party',
                 'p.tr_amount as amount',
                 'p.note',
+                'p.long_note',
                 'p.currency',
                 'p.dr_party as dr_party_id',
-                'p.cr_party as cr_party_id'
+                'p.cr_party as cr_party_id',
             )
             ->where('p.p_tran_id', $p_tran_id)
             ->first();
+
 
         if ($linkedTransaction) {
             // Calculate balances
@@ -10965,6 +10968,7 @@ class MasterController extends Controller
                     'u.user_name',
                     'p.tr_amount as amount',
                     'p.note',
+                    'p.long_note',
                     'p.status',
                     'p_tran_id',
                     'p.user_id',

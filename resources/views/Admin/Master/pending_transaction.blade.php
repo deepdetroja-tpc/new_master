@@ -634,6 +634,8 @@
             });
 
             function showModalWithSingleTransaction(srn, currency, status, rowData) {
+                // console.log("rowData.long_note", rowData.long_note);
+
                 $('#confirm_srn').val(srn);
                 $('#confirm_currency').val(currency);
                 $('#confirm_status').val(status);
@@ -651,8 +653,12 @@
             }
 
             function showModalWithBothTransactions(srn, currency, status, rowData, linkedData) {
-                console.log("called", rowData);
-                console.log("linkedData", linkedData);
+                // console.log("called", rowData);
+                // console.log("linkedData", linkedData);
+                var long_text = rowData.long_note || rowData.note || '';
+                var linkedData_long_text = linkedData.long_note || linkedData.note || '';
+                // console.log("long_text", long_text);
+
 
                 var modalBody = `
         <input type="hidden" id="confirm_srn" value="${srn}">
@@ -702,6 +708,14 @@
                 </div>
             </div>
         </div>
+        <div class="row">
+                        <div class="col-lg-12">
+                            <div class="form-group">
+                                <label class="float-left">Notes</label>
+                                   <textarea class="form-control" rows="2" readonly>${long_text || ''}</textarea>
+                            </div>
+                        </div>
+                    </div>
         
         <hr class="my-4">
         
@@ -748,6 +762,15 @@
                 </div>
             </div>
         </div>
+         <div class="row">
+                        <div class="col-lg-12">
+                            <div class="form-group">
+                                <label class="float-left">Notes</label>
+                                   <textarea class="form-control" rows="2" readonly>${linkedData_long_text || ''}</textarea>
+                            </div>
+                        </div>
+                    </div>
+        
     `;
 
                 $('#confirm_action_modal .modal-body').html(modalBody);
