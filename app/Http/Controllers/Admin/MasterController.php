@@ -7463,23 +7463,9 @@ class MasterController extends Controller
                 $template = DB::table('communication_templates')->where('name', 'send_email')->first();
 
                 if (!$template) {
-                    $id = DB::table('communication_templates')->insertGetId([
-                        'project_name' => '',
-                        'channel' => 'email',
-                        'name' => 'send_email',
-                        // 'content' => 'Default email body',
-                        'req_var' => json_encode([]),
-                        'opt_var' => json_encode([]),
-                        'status' => 1,
-                        'is_approved' => 1,
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-
-                    $template = DB::table('communication_templates')->where('id', $id)->first();
-                    // return response()->json([
-                    //     'message' => 'Email template missing.'
-                    // ], 500);
+                    return response()->json([
+                        'message' => 'Email template missing.'
+                    ], 500);
                 }
 
                 $Url = config('services.general.client_url') . '/set-password?token=' . $token;
@@ -7487,7 +7473,7 @@ class MasterController extends Controller
                     'source_type' => 'book',
                     'party_unique_key' => null,
                     'to_id' => $partyEmail,
-                    'channel' => 'Email',
+                    'channel' => 'email',
                     'template_id' => $template->id,
                     'msg_variable' => json_encode([
                         "url" => $Url,
