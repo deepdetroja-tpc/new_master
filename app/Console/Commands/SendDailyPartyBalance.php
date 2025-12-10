@@ -899,6 +899,7 @@ class SendDailyPartyBalance extends Command
                 'chat_id'          => (string) $chatId,
                 'message'          => 'Image uploaded',
                 'attachment'       => $attachmentKey,
+                'type'             => 3,
                 'created_at'       => now(),
                 'updated_at'       => now(),
             ]);
