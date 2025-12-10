@@ -7458,25 +7458,66 @@ class MasterController extends Controller
             // Config::set('mail.from.name', env('SMTP_ACC_1_MAIL_FROM_NAME', 'Your App'));
             // Config::set('mail.default', 'smtp');
 
-            $smtp = config('services.book_mail');
+            if ($communicationEnabled) {
 
-            Config::set('mail.mailers.smtp', [
-                'transport'  => 'smtp',
-                'host'       => $smtp['host'],
-                'port'       => $smtp['port'],
-                'encryption' => $smtp['encryption'] ?? 'tls',
-                'username'   => $smtp['username'],
-                'password'   => $smtp['password'],
-                'timeout'    => null,
-                'auth_mode'  => null,
-            ]);
+                $template = DB::table('communication_templates')->where('name', 'send_email')->first();
 
-            Config::set('mail.from.address', $smtp['from']['address']);
-            Config::set('mail.from.name', $smtp['from']['name']);
-            Config::set('mail.default', 'smtp');
+                if (!$template) {
+                    $id = DB::table('communication_templates')->insertGetId([
+                        'project_name' => '',
+                        'channel' => 'email',
+                        'name' => 'send_email',
+                        // 'content' => 'Default email body',
+                        'req_var' => json_encode([]),
+                        'opt_var' => json_encode([]),
+                        'status' => 1,
+                        'is_approved' => 1,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
 
-            Mail::to($partyEmail)->send(new EmailAddedConfirmation($partyEmail, $token));
+                    $template = DB::table('communication_templates')->where('id', $id)->first();
+                    // return response()->json([
+                    //     'message' => 'Email template missing.'
+                    // ], 500);
+                }
 
+                $Url = config('services.general.client_url') . '/set-password?token=' . $token;
+                $notificationId = DB::table('communication_notification_requests')->insertGetId([
+                    'source_type' => 'book',
+                    'party_unique_key' => $party->party_unique_key,
+                    'to_id' => $partyEmail,
+                    'channel' => 'email',
+                    'template_id' => $template->id,
+                    'msg_variable' => json_encode([
+                        "reset_url" => $Url,
+                        "expire_time" => "60 minutes",
+                        "company_name" => "book",
+                    ]),
+                    'priority' => 'hight',
+                    'request_timestamp' => now(),
+                    'request_status' => "pending",
+                ]);
+            } else {
+                $smtp = config('services.book_mail');
+
+                Config::set('mail.mailers.smtp', [
+                    'transport'  => 'smtp',
+                    'host'       => $smtp['host'],
+                    'port'       => $smtp['port'],
+                    'encryption' => $smtp['encryption'] ?? 'tls',
+                    'username'   => $smtp['username'],
+                    'password'   => $smtp['password'],
+                    'timeout'    => null,
+                    'auth_mode'  => null,
+                ]);
+
+                Config::set('mail.from.address', $smtp['from']['address']);
+                Config::set('mail.from.name', $smtp['from']['name']);
+                Config::set('mail.default', 'smtp');
+
+                Mail::to($partyEmail)->send(new EmailAddedConfirmation($partyEmail, $token));
+            }
             $successMsg = "Party account **{$accountNumber}** successfully linked with email **{$partyEmail}**\nA confirmation email has been sent.";
 
             if ($communicationEnabled) {
