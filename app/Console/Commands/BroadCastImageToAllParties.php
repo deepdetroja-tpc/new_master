@@ -186,9 +186,17 @@ class BroadCastImageToAllParties extends Command
                 $dbMessage = $message . ' - (uploaded via broadcast)';
             }
 
+            $type = null;
+            if (empty($imagePath)) {
+                $type = 2;
+            } else {
+                $type = 3;
+            }
+
             DB::table('book_telegram_webhook_data')->insert([
                 'chat_id'           => (string) $chatId,
                 'message'           => $dbMessage,
+                'type'              => $type,
                 'attachment'        => $attachmentKey,
                 'created_at'        => $sendTime ?? now(),
                 'updated_at'        => $sendTime ?? now(),

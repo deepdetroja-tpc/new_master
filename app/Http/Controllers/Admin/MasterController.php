@@ -11223,7 +11223,7 @@ class MasterController extends Controller
 
     public function update_status(Request $request)
     {
-        \Log::info("callee dhere");
+        // \Log::info("callee dhere");
         $currency = strtolower($request->currency);
         $srn = $request->srn;
         $status = $request->status;
@@ -11369,6 +11369,7 @@ class MasterController extends Controller
                             'chat_id'    => (string) $dr_chatId,
                             'message'    => "Debit Notification:\n" . $responseMessage,
                             'attachment' => $pending->attachment,
+                            'type'       => 1,
                             'created_at' =>  now(),
                             'updated_at' =>  now(),
                         ],
@@ -11377,6 +11378,7 @@ class MasterController extends Controller
                             'message'    => "Credit Notification:\n" . $responseMessage,
                             'attachment' => $pending->attachment,
                             'created_at' =>  now(),
+                            'type'       => 1,
                             'updated_at' =>  now(),
                         ],
                     ];
@@ -11393,12 +11395,14 @@ class MasterController extends Controller
                         [
                             'chat_id'    => (string) $dr_chatId,
                             'message'    => "Debit Notification:\n" . $responseMessage,
+                            'type'       => 2,
                             'created_at' =>  now(),
                             'updated_at' =>  now(),
                         ],
                         [
                             'chat_id'    => (string) $cr_chatId,
                             'message'    => "Credit Notification:\n" . $responseMessage,
+                            'type'       => 2,
                             'created_at' =>  now(),
                             'updated_at' =>  now(),
                         ],
@@ -11466,7 +11470,7 @@ class MasterController extends Controller
     public function finalizeExchange(PendingTransaction $pending, PendingTransaction $linked)
     {
         try {
-            \Log::info("2nd caa");
+            // \Log::info("2nd caa");
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
             $user = User::where('id', $pending->user_id)->first();
             $get_exch = $this->utils->getExchParty($user->user_name);
@@ -11563,7 +11567,7 @@ class MasterController extends Controller
                     'actual_rate' => $linked->actual_rate,
                     'map' => $linked->map,
                 );
-                \Log::info("3nd caa");
+                // \Log::info("3nd caa");
 
                 if (!empty($insert_data && $to_insert_data)) {
                     $from_insert = DB::table($table)->insertGetId($insert_data);
@@ -11588,7 +11592,7 @@ class MasterController extends Controller
                         'note' => "exch " . $from_currency . "_" . $to_currency . " " . $pending->tr_amount . " x " . $rate_amount . " = " . $linked->tr_amount . " (" . $pending->actual_rate . ")",
                         'user' => Auth::User()->user_name,
                     );
-                    \Log::info("4nd caa");
+                    // \Log::info("4nd caa");
 
                     if ($from_insert && $to_insert) {
                         $chatId = DB::table('party')->where('srn', $pending->dr_party)->value('chat_id');
@@ -11610,6 +11614,7 @@ User: {$receipt['user']} *";
                                 DB::table('book_telegram_webhook_data')->insert([
                                     'chat_id'    => $chatId,
                                     'message'    => $message,
+                                    'type'       => 2,
                                     'created_at' => now(),
                                     'updated_at' => now(),
                                 ]);
