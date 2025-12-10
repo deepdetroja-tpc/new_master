@@ -7485,9 +7485,9 @@ class MasterController extends Controller
                 $Url = config('services.general.client_url') . '/set-password?token=' . $token;
                 $notificationId = DB::table('communication_notification_requests')->insertGetId([
                     'source_type' => 'book',
-                    'party_unique_key' => $party->party_unique_key,
+                    'party_unique_key' => null,
                     'to_id' => $partyEmail,
-                    'channel' => 'email',
+                    'channel' => 'Email',
                     'template_id' => $template->id,
                     'msg_variable' => json_encode([
                         "reset_url" => $Url,
