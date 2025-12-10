@@ -5120,10 +5120,10 @@ class MasterController extends Controller
             if (str_starts_with(strtolower($message), 'find')) {
                 $parts = array_map('trim', explode(',', $message));
                 if (count($parts) != 2 || strlen($parts[1]) < 2) {
-                    \Log::info("fromId");
-                    \Log::info($fromId);
-                    \Log::info($chatId);
-                    \Log::info("fromId");
+                    // \Log::info("fromId");
+                    // \Log::info($fromId);
+                    // \Log::info($chatId);
+                    // \Log::info("fromId");
                     if ($fromId == $chatId) {
                         $this->dispatchAsync(fn() => $this->getInfoByName(null, $chatId, 1, $bot_id), 'sendMissingNameError');
                     }
@@ -5176,7 +5176,7 @@ class MasterController extends Controller
 
                 $accountNumber = $parts[1];
                 $partyEmail    = $parts[2];
-
+                \Log::info("caleddd here fro link");
                 $this->dispatchAsync(
                     fn() => $this->linkPartyEmail($accountNumber, $partyEmail, $chatId, $bot_id),
                     'linkPartyEmail'
