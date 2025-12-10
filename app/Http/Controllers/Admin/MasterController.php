@@ -7490,7 +7490,7 @@ class MasterController extends Controller
                     'channel' => 'Email',
                     'template_id' => $template->id,
                     'msg_variable' => json_encode([
-                        "reset_url" => $Url,
+                        "url" => $Url,
                         "expire_time" => "60 minutes",
                         "company_name" => "book",
                     ]),
