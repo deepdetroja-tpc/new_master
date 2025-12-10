@@ -7385,6 +7385,7 @@ class MasterController extends Controller
     public function linkPartyEmail($accountNumber, $partyEmail, $chatId, $bot_id)
     {
         try {
+            \Log::info("called linkPartyEmail");
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
             $party = DB::table('party')->where('ac_number', $accountNumber)->first();
@@ -7459,7 +7460,7 @@ class MasterController extends Controller
             // Config::set('mail.default', 'smtp');
 
             if ($communicationEnabled) {
-
+                \Log::info("communicationEnabled enable");
                 $template = DB::table('communication_templates')->where('name', 'send_email')->first();
 
                 if (!$template) {
@@ -7485,6 +7486,8 @@ class MasterController extends Controller
                     'request_status' => "pending",
                 ]);
             } else {
+                \Log::info("communicationEnabled not");
+
                 $smtp = config('services.book_mail');
 
                 Config::set('mail.mailers.smtp', [
@@ -7512,6 +7515,7 @@ class MasterController extends Controller
                     'keyboard' => null,
                 ];
             }
+            \Log::info("communicationEnabled 33");
 
             $this->sendMessageToTelegram(
                 $chatId,
@@ -7520,7 +7524,11 @@ class MasterController extends Controller
                 $bot_id
             );
         } catch (\Exception $e) {
-            \Log::error("Error linking party email: " . $e->getMessage());
+
+            \Log::error("Error linking party email: " . $e->getMessage(), [
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
 
             $errorMsg = "Failed to link party account email. Please try again later.";
 
