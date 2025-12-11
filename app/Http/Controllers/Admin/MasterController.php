@@ -5354,6 +5354,7 @@ class MasterController extends Controller
             }
 
             if (str_starts_with(strtolower($message), 'in,')) {
+                \Log::info("here inside in");
 
                 $parts = array_map('trim', explode(',', $message));
 
@@ -5438,7 +5439,7 @@ class MasterController extends Controller
     public function processCreditCommand($data, $errorMessages = [], $bot_id = null)
     {
         $chatId = $data['message']['chat']['id'] ?? null;
-
+        \Log::info("calledd here at processCreditCommand");
         try {
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
@@ -5474,6 +5475,7 @@ class MasterController extends Controller
     public function handleTransactionInOUT($data, $isWebhook = false, $bot_id = null)
     {
         try {
+            \Log::info("called here handleTransactionInOUT");
             $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
 
             $message = $data['message']['text'] ?? null;
@@ -5505,8 +5507,17 @@ class MasterController extends Controller
                 return;;
             }
 
+
             [$cmd, $value, $currencyLetter] = $parts;
             $cmd = strtolower($cmd);  // normalize to lowercase
+
+            \Log::info('Parsed IN/OUT command', [
+                'cmd' => $cmd,
+                'value' => $value,
+                'currencyLetter' => $currencyLetter,
+                'chat_id' => $chatId,
+                'from_id' => $fromId
+            ]);
 
             $party = DB::table('party')->where('chat_id', $chatId)->latest('id')->first();
             if (!$party) {
