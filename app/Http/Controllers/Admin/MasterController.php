@@ -5229,6 +5229,82 @@ class MasterController extends Controller
                 return response()->json(['status' => 'group data sent'], 200);
             }
 
+            if (str_starts_with(strtolower($message), 'in')) {
+                \Log::info("here inside in");
+
+                $parts = array_map('trim', explode(',', $message));
+
+                if (count($parts) !== 3) {
+                    $errorText = "Invalid format.\nUse: in,amount,currency_letter";
+
+                    $this->dispatchAsync(
+                        fn() => $this->processCreditCommand($data, [$errorText], $bot_id),
+                        'processWebhookDataErrorHandling'
+                    );
+
+                    return response()->json(['status' => 'invalid_in_format'], 200);
+                }
+
+                [$cmd, $amount, $type] = $parts;
+
+                // Validate amount
+                if (!is_numeric($amount)) {
+                    $errorText = "Invalid amount in IN command.";
+
+                    $this->dispatchAsync(
+                        fn() => $this->processCreditCommand($data, [$errorText], $bot_id),
+                        'processWebhookDataErrorHandling'
+                    );
+
+                    return response()->json(['status' => 'invalid_amount'], 200);
+                }
+
+                // Map short currency code to full currency
+                $currencyMap = [
+                    'u' => 'USD',
+                    'a' => 'AED',
+                    'i' => 'INR',
+                    'g' => 'GBP',
+                    'e' => 'EUR',
+                    'c' => 'CNY',
+                    'h' => 'HKD',
+                ];
+
+                $code = strtolower($type);
+
+                if (!array_key_exists($code, $currencyMap)) {
+                    $errorText = "Invalid currency code '$type'.\nUse: " .
+                        implode(', ', array_keys($currencyMap));
+
+                    $this->dispatchAsync(
+                        fn() => $this->processCreditCommand($data, [$errorText], $bot_id),
+                        'processWebhookDataErrorHandling'
+                    );
+
+                    return response()->json(['status' => 'invalid_currency_short'], 200);
+                }
+
+                $fullCurrency = $currencyMap[$code];
+
+                // Convert into internal processing format
+                $newMessage = "in,$amount,$fullCurrency";
+
+                // Replace text in Telegram payload
+                if (isset($data['message'])) {
+                    $data['message']['text'] = $newMessage;
+                } elseif (isset($data['business_message'])) {
+                    $data['business_message']['text'] = $newMessage;
+                }
+
+                // Continue processing
+                $this->dispatchAsync(
+                    fn() => $this->processCreditCommand($data, [], $bot_id),
+                    'processCreditCommand'
+                );
+
+                return response()->json(['status' => 'in_command_processed'], 200);
+            }
+
             if (preg_match('/^(bal(ance)?)$/i', explode(',', trim($message))[0])) {
                 $parts = array_map('trim', explode(',', $message));
                 if (count($parts) != 2 || !is_numeric($parts[1])) {
@@ -5351,82 +5427,6 @@ class MasterController extends Controller
                 );
 
                 return response()->json(['status' => 'processed'], 200);
-            }
-
-            if (str_starts_with(strtolower($message), 'in,')) {
-                \Log::info("here inside in");
-
-                $parts = array_map('trim', explode(',', $message));
-
-                if (count($parts) !== 3) {
-                    $errorText = "Invalid format.\nUse: in,amount,currency_letter";
-
-                    $this->dispatchAsync(
-                        fn() => $this->processCreditCommand($data, [$errorText], $bot_id),
-                        'processWebhookDataErrorHandling'
-                    );
-
-                    return response()->json(['status' => 'invalid_in_format'], 200);
-                }
-
-                [$cmd, $amount, $type] = $parts;
-
-                // Validate amount
-                if (!is_numeric($amount)) {
-                    $errorText = "Invalid amount in IN command.";
-
-                    $this->dispatchAsync(
-                        fn() => $this->processCreditCommand($data, [$errorText], $bot_id),
-                        'processWebhookDataErrorHandling'
-                    );
-
-                    return response()->json(['status' => 'invalid_amount'], 200);
-                }
-
-                // Map short currency code to full currency
-                $currencyMap = [
-                    'u' => 'USD',
-                    'a' => 'AED',
-                    'i' => 'INR',
-                    'g' => 'GBP',
-                    'e' => 'EUR',
-                    'c' => 'CNY',
-                    'h' => 'HKD',
-                ];
-
-                $code = strtolower($type);
-
-                if (!array_key_exists($code, $currencyMap)) {
-                    $errorText = "Invalid currency code '$type'.\nUse: " .
-                        implode(', ', array_keys($currencyMap));
-
-                    $this->dispatchAsync(
-                        fn() => $this->processCreditCommand($data, [$errorText], $bot_id),
-                        'processWebhookDataErrorHandling'
-                    );
-
-                    return response()->json(['status' => 'invalid_currency_short'], 200);
-                }
-
-                $fullCurrency = $currencyMap[$code];
-
-                // Convert into internal processing format
-                $newMessage = "in,$amount,$fullCurrency";
-
-                // Replace text in Telegram payload
-                if (isset($data['message'])) {
-                    $data['message']['text'] = $newMessage;
-                } elseif (isset($data['business_message'])) {
-                    $data['business_message']['text'] = $newMessage;
-                }
-
-                // Continue processing
-                $this->dispatchAsync(
-                    fn() => $this->processCreditCommand($data, [], $bot_id),
-                    'processCreditCommand'
-                );
-
-                return response()->json(['status' => 'in_command_processed'], 200);
             }
         } catch (\Throwable $e) {
             \Log::error('Exception in handleWebhook:', ['message' => $e->getMessage()]);
