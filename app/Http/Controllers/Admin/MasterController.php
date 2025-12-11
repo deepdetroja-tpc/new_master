@@ -5519,7 +5519,7 @@ class MasterController extends Controller
                 'from_id' => $fromId
             ]);
 
-            $party = DB::table('party')->where('chat_id', $chatId)->latest('id')->first();
+            $party = DB::table('party')->where('chat_id', $chatId)->latest('srn')->first();
             if (!$party) {
                 $msg = "No party found for this chat.";
                 \Log::error($msg, ['chat_id' => $chatId]);
