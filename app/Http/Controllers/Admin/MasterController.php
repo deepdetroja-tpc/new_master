@@ -5287,7 +5287,7 @@ class MasterController extends Controller
                 $fullCurrency = $currencyMap[$code];
 
                 // Convert into internal processing format
-                $newMessage = "in,$amount,$fullCurrency";
+                $newMessage = "in,$amount," . strtolower($code);
 
                 // Replace text in Telegram payload
                 if (isset($data['message'])) {
