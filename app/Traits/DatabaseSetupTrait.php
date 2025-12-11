@@ -262,8 +262,8 @@ trait DatabaseSetupTrait
             Schema::create('pending_transactions', function (Blueprint $table) {
                 $table->id();
                 $table->unsignedBigInteger('user_id');
-                $table->unsignedBigInteger('dr_party');
-                $table->unsignedBigInteger('cr_party');
+                $table->unsignedBigInteger('dr_party')->nullable();
+                $table->unsignedBigInteger('cr_party')->nullable();
                 $table->string('currency', 10)->nullable();
                 $table->integer('tr_amount')->nullable();
                 $table->string('status', 50)->nullable();

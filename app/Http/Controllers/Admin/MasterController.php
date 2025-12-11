@@ -5526,7 +5526,7 @@ class MasterController extends Controller
                 $this->sendMessageToTelegram($chatId, $msg, null, $bot_id);
                 return;
             }
-
+            $ac_numbner = $party->ac_number;
             if ($cmd === 'in') {
                 $dr_party = null;
                 $cr_party = $party->srn;
@@ -5605,8 +5605,8 @@ class MasterController extends Controller
 
                 $responseMessage = "Date: *$date*\n";
                 $responseMessage .= $srn ? "Srn: *$srn*\n" : '';
-                $responseMessage .= $dr_party ? "Debit Party: *$dr_party*\n" : '';
-                $responseMessage .= $cr_party ? "Credit Party: *$cr_party*\n" : '';
+                $responseMessage .= $dr_party ? "Debit Party: *$ac_numbner*\n" : '';
+                $responseMessage .= $cr_party ? "Credit Party: *$ac_numbner*\n" : '';
                 $responseMessage .= $value ? "Amount: *$value*\n" : '';
                 $responseMessage .= !empty($longNotes) ? "Note: *$longNotes*" : '';
 
