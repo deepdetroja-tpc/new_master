@@ -7481,7 +7481,7 @@ class MasterController extends Controller
                         "expire_time" => "60 minutes",
                         "company_name" => "book",
                     ]),
-                    'priority' => 'hight',
+                    'priority' => 'noraml',
                     'request_timestamp' => now(),
                     'request_status' => "pending",
                 ]);
