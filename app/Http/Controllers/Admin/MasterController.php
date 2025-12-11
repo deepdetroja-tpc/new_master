@@ -5283,51 +5283,6 @@ class MasterController extends Controller
                 return response()->json(['status' => $error ? 'error_handled' : 'txn_data_sent'], 200);
             }
 
-            // if (str_contains($message, ',')) {
-            //     $parts5 = array_map('trim', explode(',', $message));
-            //     if (count($parts5) !== 5 || in_array('', $parts5, true)) {
-            //         if ($fromId == $chatId) {
-            //             $missingParts = [
-            //                 "Invalid format.\nUse exactly: INR(currency),101(debit),103(credit),1000(amount),Hello(note)"
-            //             ];
-            //             $this->dispatchAsync(
-            //                 fn() => $this->processWebhookData($data, $missingParts, $bot_id),
-            //                 'processWebhookDataErrorHandling'
-            //             );
-            //             return response()->json(['status' => 'invalid_5_parts'], 200);
-            //         }
-            //     }
-
-            //     $currency = strtoupper($parts5[0]);
-            //     if (!preg_match('/^[A-Z]{3}$/', $currency)) {
-            //         return response()->json(['status' => 'ignored_non_currency'], 200);
-            //     }
-
-            //     if (!in_array($currency, $supportedCurrencies, true)) {
-            //         $errorMessage = "Unsupported currency '$currency'. Supported: " . implode(', ', $supportedCurrencies);
-            //         $this->dispatchAsync(
-            //             fn() => $this->processWebhookData($data, [$errorMessage], $bot_id),
-            //             'processWebhookDataErrorHandling'
-            //         );
-            //         return response()->json(['status' => 'invalid_currency'], 200);
-            //     }
-
-            //     $message = implode(',', array_map('strtolower', $parts5));
-
-            //     if (isset($data['message'])) {
-            //         $data['message']['text'] = $message;
-            //     } elseif (isset($data['business_message'])) {
-            //         $data['business_message']['text'] = $message;
-            //     }
-
-            //     $this->dispatchAsync(
-            //         fn() => $this->processWebhookData($data, [], $bot_id),
-            //         'processWebhookData'
-            //     );
-
-            //     return response()->json(['status' => 'processed'], 200);
-            // }
-
             if (str_contains($message, ',')) {
                 $parts5      = array_map('trim', explode(',', $message));
                 $numParts    = count($parts5);
@@ -5397,6 +5352,81 @@ class MasterController extends Controller
 
                 return response()->json(['status' => 'processed'], 200);
             }
+
+            if (str_starts_with(strtolower($message), 'in,')) {
+
+                $parts = array_map('trim', explode(',', $message));
+
+                if (count($parts) !== 3) {
+                    $errorText = "Invalid format.\nUse: in,amount,currency_letter";
+
+                    $this->dispatchAsync(
+                        fn() => $this->processCreditCommand($data, [$errorText], $bot_id),
+                        'processWebhookDataErrorHandling'
+                    );
+
+                    return response()->json(['status' => 'invalid_in_format'], 200);
+                }
+
+                [$cmd, $amount, $type] = $parts;
+
+                // Validate amount
+                if (!is_numeric($amount)) {
+                    $errorText = "Invalid amount in IN command.";
+
+                    $this->dispatchAsync(
+                        fn() => $this->processCreditCommand($data, [$errorText], $bot_id),
+                        'processWebhookDataErrorHandling'
+                    );
+
+                    return response()->json(['status' => 'invalid_amount'], 200);
+                }
+
+                // Map short currency code to full currency
+                $currencyMap = [
+                    'u' => 'USD',
+                    'a' => 'AED',
+                    'i' => 'INR',
+                    'g' => 'GBP',
+                    'e' => 'EUR',
+                    'c' => 'CNY',
+                    'h' => 'HKD',
+                ];
+
+                $code = strtolower($type);
+
+                if (!array_key_exists($code, $currencyMap)) {
+                    $errorText = "Invalid currency code '$type'.\nUse: " .
+                        implode(', ', array_keys($currencyMap));
+
+                    $this->dispatchAsync(
+                        fn() => $this->processCreditCommand($data, [$errorText], $bot_id),
+                        'processWebhookDataErrorHandling'
+                    );
+
+                    return response()->json(['status' => 'invalid_currency_short'], 200);
+                }
+
+                $fullCurrency = $currencyMap[$code];
+
+                // Convert into internal processing format
+                $newMessage = "in,$amount,$fullCurrency";
+
+                // Replace text in Telegram payload
+                if (isset($data['message'])) {
+                    $data['message']['text'] = $newMessage;
+                } elseif (isset($data['business_message'])) {
+                    $data['business_message']['text'] = $newMessage;
+                }
+
+                // Continue processing
+                $this->dispatchAsync(
+                    fn() => $this->processCreditCommand($data, [], $bot_id),
+                    'processCreditCommand'
+                );
+
+                return response()->json(['status' => 'in_command_processed'], 200);
+            }
         } catch (\Throwable $e) {
             \Log::error('Exception in handleWebhook:', ['message' => $e->getMessage()]);
         }
@@ -5404,6 +5434,188 @@ class MasterController extends Controller
         return response()->json(['status' => 'success'], 200);
         // }
     }
+
+    public function processCreditCommand($data, $errorMessages = [], $bot_id = null)
+    {
+        $chatId = $data['message']['chat']['id'] ?? null;
+
+        try {
+            $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
+
+            // If there are validation errors, return early
+            if (!empty($errorMessages)) {
+                $msg = implode("\n", $errorMessages);
+
+                if ($communicationEnabled) {
+                    return [
+                        'message'  => $msg,
+                        'keyboard' => null,
+                    ];
+                }
+
+                $this->sendMessageToTelegram($chatId, $msg, null, $bot_id);
+                return;
+            }
+
+            // Hand over to your model/logic that actually creates pending credit transactions
+            \Log::info("Processing IN credit command...");
+            \Log::info($data);
+
+            return $this->handleTransactionInOUT($data, true, $bot_id);
+        } catch (\Exception $e) {
+            \Log::error("Error in processCreditCommand: {$e->getMessage()} at line {$e->getLine()}");
+
+            if (!$communicationEnabled) {
+                $this->sendMessageToTelegram($chatId, "Something went wrong.", null, $bot_id);
+            }
+        }
+    }
+
+    public function handleTransactionInOUT($data, $isWebhook = false, $bot_id = null)
+    {
+        try {
+            $communicationEnabled = (bool) config('services.messaging.telegram.communication_enable', false);
+
+            $message = $data['message']['text'] ?? null;
+            $chatId  = $data['message']['chat']['id'] ?? null;
+            $fromId  = $data['message']['from']['id'] ?? null;
+            $longNotes = $data['long_note'] ?? null;
+
+            \Log::info('Telegram Message Received in main fn', [
+                'message' => $message,
+                'chat_id' => $chatId,
+                'from_id' => $fromId,
+                'longNotes' => $longNotes
+            ]);
+
+            if (!$message) {
+                \Log::info('No message received');
+                return;
+            }
+
+            $user = DB::table('users')->where('telegram_user_id', $fromId)->first();
+            if (!$user) {
+            }
+
+            $userId = $user ? $user->id : 1;
+            $expectedParts = 3;
+            $parts = array_map('trim', explode(',', $message));
+            if (count($parts) < $expectedParts) {
+                \Log::info('Invalid message format');
+                return;;
+            }
+
+            [$cmd, $value, $currencyLetter] = $parts;
+            $cmd = strtolower($cmd);  // normalize to lowercase
+
+            $party = DB::table('party')->where('chat_id', $chatId)->latest('id')->first();
+            if (!$party) {
+                $msg = "No party found for this chat.";
+                \Log::error($msg, ['chat_id' => $chatId]);
+                $this->sendMessageToTelegram($chatId, $msg, null, $bot_id);
+                return;
+            }
+
+            if ($cmd === 'in') {
+                $dr_party = null;
+                $cr_party = $party->srn;
+            } elseif ($cmd === 'out') {
+                $dr_party = $party->srn;
+                $cr_party = null;
+            } else {
+                $msg = "Invalid command. Use 'in' or 'out'.";
+                $this->sendMessageToTelegram($chatId, $msg, null, $bot_id);
+                return;
+            }
+
+            $recentTransaction = PendingTransaction::where(function ($query) use ($dr_party, $cr_party) {
+                if ($dr_party && $cr_party) {
+                    $query->where('dr_party', $dr_party)->where('cr_party', $cr_party)
+                        ->orWhere('dr_party', $cr_party)->where('cr_party', $dr_party);
+                } elseif ($dr_party) {
+                    $query->where('dr_party', $dr_party)->whereNull('cr_party');
+                } elseif ($cr_party) {
+                    $query->whereNull('dr_party')->where('cr_party', $cr_party);
+                }
+            })
+                ->where('tr_amount', $value)
+                ->where('timest', '>=', now()->subMinutes(10))
+                ->first();
+
+
+            if ($recentTransaction) {
+                $timePassed = now()->diffInMinutes(Carbon::parse($recentTransaction->timest));
+                if ($timePassed < 10) {
+                    $timeRemaining = 10 + $timePassed;
+                    $timeRemainingFormatted = (int) $timeRemaining;
+
+                    $msg = "Please wait for {$timeRemainingFormatted} minutes before sending another same transaction.";
+                    if ($communicationEnabled) {
+                        return [
+                            'message'  => $msg,
+                            'keyboard' => null,
+                        ];
+                    }
+                    $this->sendMessageToTelegram(
+                        $chatId,
+                        $msg,
+                        null,
+                        $bot_id
+                    );
+                    return ['status' => 'success'];
+                }
+            }
+            $currencyMap = [
+                'u' => 'USD',
+                'a' => 'AED',
+                'i' => 'INR',
+                'g' => 'GBP',
+                'e' => 'EUR',
+                'c' => 'CNY',
+                'h' => 'HKD',
+            ];
+            $currency = $currencyMap[$currencyLetter];
+            $date = now()->format('Y-m-d H:i:s');
+
+            if (($dr_party || $cr_party) && $value > 0) {
+                $pendingTransaction = PendingTransaction::create([
+                    'user_id'    => $data['user_id'] ?? 1,
+                    'dr_party'   => $dr_party,
+                    'cr_party'   => $cr_party,
+                    'currency'   => strtoupper($currency),
+                    'tr_amount'  => $value,
+                    'status'     => 'pending',
+                    'note'       => $longNotes ?? '',
+                    'long_note'  => $longNotes ?? '',
+                    'timest'     => $date,
+                ]);
+
+                $srn = $pendingTransaction->id ? "p{$currency}_{$pendingTransaction->id}" : '';
+
+                $responseMessage = "Date: *$date*\n";
+                $responseMessage .= $srn ? "Srn: *$srn*\n" : '';
+                $responseMessage .= $dr_party ? "Debit Party: *$dr_party*\n" : '';
+                $responseMessage .= $cr_party ? "Credit Party: *$cr_party*\n" : '';
+                $responseMessage .= $value ? "Amount: *$value*\n" : '';
+                $responseMessage .= !empty($longNotes) ? "Note: *$longNotes*" : '';
+
+                if ($communicationEnabled) {
+                    $cleanMessage = str_replace(['*', '`'], '', $responseMessage);
+                    return ['message' => $cleanMessage, 'keyboard' => null];
+                }
+
+                $this->sendMessageToTelegram($chatId, $responseMessage, null, $bot_id);
+            }
+        } catch (\Exception $e) {
+            \Log::error('Error in handleTransaction:', [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+        }
+    }
+
 
     // public function handleWebhookCommunicationMode($request, $bot_id, $webhookId = null)
     // {
